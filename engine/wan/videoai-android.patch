@@ -8,7 +8,7 @@ index af62a9a..0fc946e 100644
  
 +// Newline-delimited progress signal for Android's BufferedReader bridge.
 +static void videoai_progress_callback(int step, int steps, float, void*) {
-+    fprintf(stderr, "VIDEOAI_PROGRESS completed=%d total=%d\\n", step, steps);
++    fprintf(stderr, "VIDEOAI_PROGRESS completed=%d total=%d\n", step, steps);
 +    fflush(stderr);
 +}
 +
@@ -27,7 +27,7 @@ diff --git a/src/core/ggml_extend.hpp b/src/core/ggml_extend.hpp
 index d14d287..127b818 100644
 --- a/src/core/ggml_extend.hpp
 +++ b/src/core/ggml_extend.hpp
-@@ -2391,13 +2391,11 @@ protected:
+@@ -2391,11 +2391,9 @@ protected:
                 plan.valid &&
                 max_graph_vram_bytes > 0 &&
                 plan.segments.size() > 1 &&
@@ -46,7 +46,7 @@ index d14d287..127b818 100644
 +                    runner->free_params_backend_param_tensors(*tensors);
                  }
              }
-@@ -3430,7 +3429,19 @@ public:
+@@ -3430,3 +3429,15 @@ public:
  };
  
  __STATIC_INLINE__ bool support_get_rows(ggml_type wtype) {
