@@ -59,7 +59,7 @@ data class VideoAiDeviceProfile(
                 vulkanVersion = vulkanVersion,
                 vulkanLevel = featureVersion(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)?.toString()
                     ?: "Nedisponibil",
-                nativeVulkan = NativeVulkanProbe.run()
+                nativeVulkan = NativeVulkanProbe.run(appContext)
             )
         }
 
