@@ -14,10 +14,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
       - name: Install Android NDK and native build dependencies
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install "ndk;27.1.12297006"
           sudo apt-get update
           sudo apt-get install -y libvulkan-dev glslang-tools spirv-headers
