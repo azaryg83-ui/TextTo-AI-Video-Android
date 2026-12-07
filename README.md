@@ -11,11 +11,12 @@ Implemented in source:
 - Multi-image import through Android's document picker, with persisted URI read access and a 20-image project limit.
 - Native MP4 rendering pipeline using AndroidX Media3 Transformer: each selected image becomes a timed video segment, rendered at 30 fps with H.264.
 - Native Vulkan capability probe (NDK/JNI): enumerates the physical GPU, API version, compute queue availability, device-local heap size and maximum storage-buffer range.
+- Vulkan queue smoke test: submits a tiny buffer-fill command, waits for completion, and verifies the readback. This validates queue submission and synchronization, not yet shader execution.
 - Exported MP4 is copied to the phone's Movies/TextToAIVideo gallery folder on Android 10+; older Android versions use the app's Movies folder.
 
 ## Important scope and limitations
 
-The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe only; it does not yet load model weights or generate video. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
+The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe and a small GPU-queue fill/readback smoke test; it does not yet execute a compute shader, load model weights or generate video. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
 
 ## Build and verification
 
