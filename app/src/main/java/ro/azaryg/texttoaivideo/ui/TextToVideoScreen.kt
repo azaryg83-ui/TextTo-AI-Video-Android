@@ -33,12 +33,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
+import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
@@ -47,7 +49,7 @@ private const val PREFS_NAME = "text_to_video_draft"
 private const val DRAFT_KEY = "source_text"
 private const val IMAGE_URIS_KEY = "image_uris"
 
-private enum class EditorTab { TEXT, SCENES, MEDIA }
+private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -73,7 +75,18 @@ fun TextToVideoScreen() {
     var secondsPerImage by remember { mutableIntStateOf(5) }
     var exportStatus by remember { mutableStateOf("Adaugă imagini pentru a crea primul videoclip MP4.") }
     var isExporting by remember { mutableStateOf(false) }
+    var deviceProfile by remember { mutableStateOf<VideoAiDeviceProfile?>(null) }
+    var checkingDevice by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val segmenter = remember { SceneSegmenter() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == EditorTab.AI_VIDEO && deviceProfile == null && !checkingDevice) {
+            checkingDevice = true
+            deviceProfile = runCatching { VideoAiDeviceProfile.inspect(context) }.getOrNull()
+            checkingDevice = false
+        }
+    }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -141,6 +154,12 @@ fun TextToVideoScreen() {
                     icon = { Text("M", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Media") }
                 )
+                NavigationBarItem(
+                    selected = selectedTab == EditorTab.AI_VIDEO,
+                    onClick = { selectedTab = EditorTab.AI_VIDEO },
+                    icon = { Text("AI", style = MaterialTheme.typography.titleMedium) },
+                    label = { Text("AI Video") }
+                )
             }
         }
     ) { innerPadding ->
@@ -204,6 +223,18 @@ fun TextToVideoScreen() {
                                 exportStatus = error
                             }
                         )
+                    }
+                },
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
+            )
+            EditorTab.AI_VIDEO -> AiVideoReadinessContent(
+                profile = deviceProfile,
+                isChecking = checkingDevice,
+                onRefresh = {
+                    scope.launch {
+                        checkingDevice = true
+                        deviceProfile = runCatching { VideoAiDeviceProfile.inspect(context) }.getOrNull()
+                        checkingDevice = false
                     }
                 },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
@@ -480,6 +511,99 @@ private fun MediaContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+
+@Composable
+private fun AiVideoReadinessContent(
+    profile: VideoAiDeviceProfile?,
+    isChecking: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Motor de generare video AI", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Verificăm telefonul pentru generare video locală, fără cloud.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Diagnostic hardware", style = MaterialTheme.typography.titleMedium)
+                    if (profile == null) {
+                        Text(
+                            if (isChecking) "Se verifică procesorul grafic, Vulkan și memoria…" else "Diagnosticul nu este disponibil. Reîncearcă.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        ProfileLine("Telefon", "${profile.manufacturer} ${profile.model}")
+                        ProfileLine("Android", profile.androidVersion)
+                        ProfileLine("GPU", profile.glRenderer)
+                        ProfileLine("OpenGL ES", profile.glVersion)
+                        ProfileLine("Vulkan", profile.vulkanVersion)
+                        ProfileLine("Nivel Vulkan", profile.vulkanLevel)
+                        ProfileLine("RAM totală", "${String.format("%.1f", profile.totalRamMb / 1024.0)} GB")
+                        ProfileLine("RAM disponibilă acum", "${profile.availableRamMb} MB")
+                        ProfileLine("Limită memorie aplicație", "${profile.appMemoryClassMb} MB")
+                        ProfileLine("Procesoare logice", profile.cpuCores.toString())
+                        ProfileLine("Arhitectură", profile.abi)
+                    }
+                    OutlinedButton(onClick = onRefresh, enabled = !isChecking, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (isChecking) "Se verifică…" else "Verifică din nou")
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Model candidat: Wan 2.1 T2V 1.3B", style = MaterialTheme.typography.titleMedium)
+                    Text("Pachet de modele: aproximativ 4,73 GB, descărcat o singură dată. Generarea ar rula local după instalare.")
+                    Text(
+                        "Motorul video AI nu este încă integrat. Mai întâi verificăm dacă driverul Vulkan al GPU-ului poate rula modelul în siguranță.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+        item {
+            Text(
+                "Acest ecran face doar diagnosticul hardware. Nu generează încă videoclipuri AI și nu descarcă modelul.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End
         )
     }
 }
