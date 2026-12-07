@@ -10,21 +10,28 @@ Implemented in source:
 - Local draft saving and restore, clear confirmation, and Android Back gesture navigation.
 - Multi-image import through Android's document picker, with persisted URI read access and a 20-image project limit.
 - Native MP4 rendering pipeline using AndroidX Media3 Transformer: each selected image becomes a timed video segment, rendered at 30 fps with H.264.
+- Native Vulkan capability probe (NDK/JNI): enumerates the physical GPU, API version, compute queue availability, device-local heap size and maximum storage-buffer range.
 - Exported MP4 is copied to the phone's Movies/TextToAIVideo gallery folder on Android 10+; older Android versions use the app's Movies folder.
 
 ## Important scope and limitations
 
-The current Media tab is a real image-sequence video renderer, not AI video generation. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
+The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe only; it does not yet load model weights or generate video. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
 
 ## Build and verification
 
-GitHub Actions runs unit tests and assembles a debug APK. A successful CI build confirms compilation and unit tests, not runtime media export on a physical phone.
+GitHub Actions runs unit tests and assembles a debug APK. A successful CI build confirms Kotlin/C++ compilation and unit tests, not runtime Vulkan compute support or model inference on a physical phone.
 
 First real-device validation for the Media tab must check:
 1. Import 2–3 photos from the phone.
 2. Change the per-image duration.
 3. Export MP4.
 4. Confirm the file appears in Gallery under Movies/TextToAIVideo and plays with the expected duration.
+
+## Current AI engine investigation
+
+- Wan2.1 T2V 1.3B is being evaluated through a mobile Vulkan backend. The upstream model documentation reports 8.19 GB VRAM for the 1.3B model; a third-party mobile implementation demonstrates a quantized 4.73 GB model pack on a Samsung S24, but that is not proof of compatibility with the Redmi Mali-G57 GPU.
+- The app now queries Vulkan directly through NDK/JNI. A compute queue and reported heap are necessary diagnostics, not a guarantee of safe inference.
+- Do not download the multi-gigabyte model pack or launch inference until the Redmi device passes the native probe and a separate memory/performance preflight.
 
 ## Architecture direction
 
