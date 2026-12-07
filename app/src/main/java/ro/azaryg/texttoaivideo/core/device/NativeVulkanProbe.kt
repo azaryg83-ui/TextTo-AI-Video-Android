@@ -8,7 +8,8 @@ data class NativeVulkanInfo(
     val deviceLocalMemoryMb: Long,
     val maxStorageBufferMb: Long,
     val diagnostic: String,
-    val queueExecutionTest: String
+    val queueExecutionTest: String,
+    val computeShaderTest: String
 )
 
 object NativeVulkanProbe {
@@ -21,18 +22,20 @@ object NativeVulkanProbe {
         false
     }
 
-    private external fun inspect(): Array<String>
+    private external fun inspect(shaderSpirv: ByteArray): Array<String>
 
-    fun run(): NativeVulkanInfo {
+    fun run(context: android.content.Context): NativeVulkanInfo {
         if (!libraryLoaded) {
             return NativeVulkanInfo(
                 false, "Indisponibil", "Indisponibil", false, 0, 0,
                 "Biblioteca nativă Vulkan nu a putut fi încărcată.",
+                "not_run",
                 "not_run"
             )
         }
         return try {
-            val result = inspect()
+            val shaderSpirv = context.applicationContext.assets.open("compute_smoke.spv").use { it.readBytes() }
+            val result = inspect(shaderSpirv)
             NativeVulkanInfo(
                 available = result.getOrNull(0) == "true",
                 deviceName = result.getOrNull(1) ?: "Necunoscut",
@@ -41,12 +44,14 @@ object NativeVulkanProbe {
                 deviceLocalMemoryMb = result.getOrNull(4)?.toLongOrNull() ?: 0,
                 maxStorageBufferMb = result.getOrNull(5)?.toLongOrNull() ?: 0,
                 diagnostic = result.getOrNull(6) ?: "Rezultat incomplet",
-                queueExecutionTest = result.getOrNull(7) ?: "not_run"
+                queueExecutionTest = result.getOrNull(7) ?: "not_run",
+                computeShaderTest = result.getOrNull(8) ?: "not_run"
             )
         } catch (error: Exception) {
             NativeVulkanInfo(
                 false, "Indisponibil", "Indisponibil", false, 0, 0,
                 error.message ?: "Eroare la interogarea Vulkan.",
+                "not_run",
                 "not_run"
             )
         }
