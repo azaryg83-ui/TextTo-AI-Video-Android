@@ -21,10 +21,7 @@ git -C "$SOURCE" submodule update --init --recursive
 ACTUAL="$(git -C "$SOURCE" rev-parse HEAD)"
 test "$ACTUAL" = "$PIN" || { echo "Unexpected stable-diffusion.cpp commit: $ACTUAL" >&2; exit 1; }
 
-if ! git -C "$SOURCE" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
-  git -C "$SOURCE" apply --check "$PATCH"
-  git -C "$SOURCE" apply "$PATCH"
-fi
+# Build the pinned upstream revision unchanged first; Android-specific patch is deferred until the base build passes.
 
 VULKAN_HPP="$WORK/vulkan-hpp"
 mkdir -p "$VULKAN_HPP/vulkan"
