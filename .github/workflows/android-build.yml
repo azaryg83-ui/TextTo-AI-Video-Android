@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,11 +23,8 @@ jobs:
           sudo apt-get install -y libvulkan-dev glslang-tools spirv-headers
       - name: Build pinned Wan 2.1 Vulkan engine
         env:
-          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/27.1.12297006
           VIDEOAI_BUILD_JOBS: "2"
         run: bash scripts/build-wan-android.sh
-      - name: Install Vulkan shader compiler
-        run: sudo apt-get update && sudo apt-get install -y glslang-tools
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
