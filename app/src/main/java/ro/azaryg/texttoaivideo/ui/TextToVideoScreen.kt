@@ -559,6 +559,7 @@ private fun AiVideoReadinessContent(
                         ProfileLine("Memorie GPU locală", "${profile.nativeVulkan.deviceLocalMemoryMb} MB")
                         ProfileLine("Buffer GPU maxim", "${profile.nativeVulkan.maxStorageBufferMb} MB")
                         ProfileLine("Test Vulkan", profile.nativeVulkan.diagnostic)
+                        ProfileLine("Test execuție GPU", profile.nativeVulkan.queueExecutionTest)
                         ProfileLine("RAM totală", "${String.format("%.1f", profile.totalRamMb / 1024.0)} GB")
                         ProfileLine("RAM disponibilă acum", "${profile.availableRamMb} MB")
                         ProfileLine("Limită memorie aplicație", "${profile.appMemoryClassMb} MB")
