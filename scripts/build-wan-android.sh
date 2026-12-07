@@ -37,7 +37,7 @@ cmake -S "$SOURCE" -B "$BUILD" \
   -DANDROID_ABI=arm64-v8a \
   -DANDROID_PLATFORM=android-28 \
   -DANDROID_STL=c++_static \
-  -DCMAKE_CXX_FLAGS="-I$VULKAN_HPP" \
+  -DCMAKE_CXX_FLAGS="-I$VULKAN_HPP -I/usr/include" \
   -DSPIRV-Headers_DIR="$SPIRV_CMAKE" \
   -DGGML_OPENMP=OFF \
   -DSD_VULKAN=ON \
