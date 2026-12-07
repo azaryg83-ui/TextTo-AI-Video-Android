@@ -6,12 +6,20 @@ on:
 
 concurrency:
   group: android-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
+      - name: Diagnose hosted runner and Android environment
+        run: |
+          echo "Runner image: $ImageOS"
+          uname -a
+          echo "Android SDK: $ANDROID_HOME"
+          df -h
+          free -h
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install Android NDK and native build dependencies
