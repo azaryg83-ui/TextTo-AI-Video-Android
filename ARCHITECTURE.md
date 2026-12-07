@@ -10,3 +10,5 @@
 8. Native MP4 rendering uses AndroidX Media3 Transformer. Image-sequence export is an assembly feature and must remain clearly distinguished from generative AI motion.
 9. Use Android's Storage Access Framework for user media selection and MediaStore for exported video on Android 10+; do not request broad storage access.
 10. Keep the primary UI compact: independent Text, Scene and Media destinations rather than one vertically growing page.
+
+11. The bundled Wan CLI must be launched through a bounded Android process smoke test before model installation or inference is enabled; a successful `--help` launch is not proof of video generation.
