@@ -7,7 +7,8 @@ data class NativeVulkanInfo(
     val computeQueue: Boolean,
     val deviceLocalMemoryMb: Long,
     val maxStorageBufferMb: Long,
-    val diagnostic: String
+    val diagnostic: String,
+    val queueExecutionTest: String
 )
 
 object NativeVulkanProbe {
@@ -26,7 +27,8 @@ object NativeVulkanProbe {
         if (!libraryLoaded) {
             return NativeVulkanInfo(
                 false, "Indisponibil", "Indisponibil", false, 0, 0,
-                "Biblioteca nativă Vulkan nu a putut fi încărcată."
+                "Biblioteca nativă Vulkan nu a putut fi încărcată.",
+                "not_run"
             )
         }
         return try {
@@ -38,12 +40,14 @@ object NativeVulkanProbe {
                 computeQueue = result.getOrNull(3) == "true",
                 deviceLocalMemoryMb = result.getOrNull(4)?.toLongOrNull() ?: 0,
                 maxStorageBufferMb = result.getOrNull(5)?.toLongOrNull() ?: 0,
-                diagnostic = result.getOrNull(6) ?: "Rezultat incomplet"
+                diagnostic = result.getOrNull(6) ?: "Rezultat incomplet",
+                queueExecutionTest = result.getOrNull(7) ?: "not_run"
             )
         } catch (error: Exception) {
             NativeVulkanInfo(
                 false, "Indisponibil", "Indisponibil", false, 0, 0,
-                error.message ?: "Eroare la interogarea Vulkan."
+                error.message ?: "Eroare la interogarea Vulkan.",
+                "not_run"
             )
         }
     }
