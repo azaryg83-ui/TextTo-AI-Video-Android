@@ -17,7 +17,7 @@ Implemented in source:
 
 ## Important scope and limitations
 
-The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe, a GPU-queue fill/readback test, and a small compute-shader dispatch/readback test. It does not yet load AI model weights or generate video. The build requires `glslangValidator` (`glslang-tools`) to compile `app/src/main/shaders/compute_smoke.comp` into the app asset `compute_smoke.spv`. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
+The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe, a GPU-queue fill/readback test, and a small compute-shader dispatch/readback test. The project now also contains a reproducible build recipe for a pinned MIT-licensed stable-diffusion.cpp Wan backend, compiled for Android arm64/Vulkan and packaged as a native executable. This is engine integration groundwork only: model download, runtime process supervision, memory preflight, and actual video generation are not yet wired into the UI. The build requires `glslangValidator` (`glslang-tools`) to compile `app/src/main/shaders/compute_smoke.comp` into the app asset `compute_smoke.spv`. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
 
 ## Build and verification
 
@@ -28,6 +28,12 @@ First real-device validation for the Media tab must check:
 2. Change the per-image duration.
 3. Export MP4.
 4. Confirm the file appears in Gallery under Movies/TextToAIVideo and plays with the expected duration.
+
+## Current AI engine integration
+
+- Pinned Wan backend source: `leejet/stable-diffusion.cpp` commit `e31a86ce9110b11a98bd5990c329093244c2d1e3`, MIT license, with the local Android memory/progress patch in `engine/wan/videoai-android.patch`.
+- CI builds the arm64-v8a Vulkan CLI using Android NDK 27.1.12297006. The executable is packaged as `libquartz-wan.so` under `jniLibs`; it is an executable CLI, not a JNI shared library.
+- The 4.73 GB model pack is not bundled in the APK. No model download starts automatically. The next steps are a resumable, checksum-verified model installer, process/service integration, safe memory gating, and an actual Redmi device inference test.
 
 ## Current AI engine investigation
 
