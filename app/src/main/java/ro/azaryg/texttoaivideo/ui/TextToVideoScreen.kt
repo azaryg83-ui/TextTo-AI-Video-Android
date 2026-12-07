@@ -570,7 +570,9 @@ private fun AiVideoReadinessContent(
                         ProfileLine("Test shader compute", profile.nativeVulkan.computeShaderTest)
                         ProfileLine("RAM totală", "${String.format("%.1f", profile.totalRamMb / 1024.0)} GB")
                         ProfileLine("RAM disponibilă acum", "${profile.availableRamMb} MB")
-                        ProfileLine("Limită memorie aplicație", "${profile.appMemoryClassMb} MB")
+                        ProfileLine("Clasa memorie aplicație", "${profile.appMemoryClassMb} MB")
+                        ProfileLine("Heap maxim JVM", "${profile.appMaxHeapMb} MB")
+                        ProfileLine("Stocare internă liberă", "${profile.internalStorageAvailableMb} MB")
                         ProfileLine("Procesoare logice", profile.cpuCores.toString())
                         ProfileLine("Arhitectură", profile.abi)
                     }
@@ -624,9 +626,16 @@ private fun AiVideoReadinessContent(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Model candidat: Wan 2.1 T2V 1.3B", style = MaterialTheme.typography.titleMedium)
-                    Text("Pachetul candidat ocupă aproximativ 4,73 GB. Modelul nu este inclus în APK și nu se descarcă automat.")
+                    Text("Pachet candidat: aproximativ 4,73 GB. Modelul nu este inclus în APK și nu se descarcă automat.")
+                    if (profile != null) {
+                        Text(
+                            "Preflight: descărcarea și inferența rămân dezactivate până la implementarea încărcării progresive și a unui buget de memorie nativă verificat. Heap JVM: ${profile.appMaxHeapMb} MB; RAM disponibilă la ultima verificare: ${profile.availableRamMb} MB.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Text(
-                        "După confirmarea pornirii motorului, următoarea etapă este instalatorul de model cu reluarea descărcării, verificarea integrității și controlul memoriei înainte de inferență.",
+                        "Nu lansăm inferența doar pe baza testului --help sau a memoriei GPU raportate. Urmează integrarea alocării native controlate, încărcarea pe segmente și testul de memorie pe dispozitiv.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
