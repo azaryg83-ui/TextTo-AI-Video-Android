@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
+import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
@@ -523,6 +524,12 @@ private fun AiVideoReadinessContent(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checkingWan by remember { mutableStateOf(false) }
+    var wanResult by remember { mutableStateOf<String?>(null) }
+    var wanPassed by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -531,7 +538,7 @@ private fun AiVideoReadinessContent(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Motor de generare video AI", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Verificăm telefonul pentru generare video locală, fără cloud.",
+                    "Motorul Wan este inclus în aplicație. Verificăm dacă Android îl poate porni pe telefon.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -574,6 +581,42 @@ private fun AiVideoReadinessContent(
             }
         }
         item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Motor Wan 2.1 / Vulkan", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Executabil ARM64 inclus în APK. Testul pornește motorul cu parametrul --help; nu încarcă modelul și nu consumă memoria necesară generării."
+                    )
+                    Button(
+                        onClick = {
+                            if (!checkingWan) {
+                                checkingWan = true
+                                wanResult = null
+                                scope.launch {
+                                    val result = WanEngineRunner.check(context)
+                                    wanPassed = result.available
+                                    wanResult = result.details
+                                    checkingWan = false
+                                }
+                            }
+                        },
+                        enabled = !checkingWan,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (checkingWan) "Se pornește motorul…" else "Testează motorul Wan")
+                    }
+                    wanResult?.let { result ->
+                        Text(
+                            if (wanPassed) "Motorul a pornit cu succes." else "Pornirea motorului nu a fost confirmată.",
+                            color = if (wanPassed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(result, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -581,9 +624,9 @@ private fun AiVideoReadinessContent(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Model candidat: Wan 2.1 T2V 1.3B", style = MaterialTheme.typography.titleMedium)
-                    Text("Pachetul candidat ocupă aproximativ 4,73 GB. Descărcarea nu este activată până când verificarea Vulkan Compute și memoria nu confirmă o configurație sigură.")
+                    Text("Pachetul candidat ocupă aproximativ 4,73 GB. Modelul nu este inclus în APK și nu se descarcă automat.")
                     Text(
-                        "Motorul video AI nu este încă integrat. Acest test interoghează direct driverul Vulkan și caută o coadă de calcul GPU; rezultatul nu garantează încă faptul că modelul încape în memoria disponibilă.",
+                        "După confirmarea pornirii motorului, următoarea etapă este instalatorul de model cu reluarea descărcării, verificarea integrității și controlul memoriei înainte de inferență.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -591,7 +634,7 @@ private fun AiVideoReadinessContent(
         }
         item {
             Text(
-                "Acest ecran face doar diagnosticul hardware. Nu generează încă videoclipuri AI și nu descarcă modelul.",
+                "Testul --help confirmă doar pornirea executabilului. Nu este încă un test de generare video AI.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
