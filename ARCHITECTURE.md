@@ -1,0 +1,9 @@
+# Architecture decision record
+
+1. Native Android/Kotlin first; no webview-based fake editor.
+2. UI, scene planning, visual generation, audio, rendering and persistence remain separate modules/packages.
+3. Text provenance is preserved with exact character offsets into the original input.
+4. Model adapters must declare offline/online requirements, model license, memory requirements and device compatibility before integration.
+5. The app must remain useful without a paid endpoint; advanced video generation may require an optional compatible local or user-provided compute backend because on-device inference is hardware-limited.
+6. Never label pan/zoom over a still image as AI-generated motion.
+7. Never mark a module complete until tests and a real Redmi Note 14 Pro test pass.
