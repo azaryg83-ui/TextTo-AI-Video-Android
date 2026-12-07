@@ -645,7 +645,14 @@ private fun AiVideoReadinessContent(
                             ProfileLine(component.label, component.fileName?.let { it + " · " + state } ?: state)
                         }
                         ProfileLine("RAM disponibilă acum", status.availableRamMb.toString() + " MB")
+                        ProfileLine("RAM totală", status.totalRamMb.toString() + " MB")
+                        ProfileLine("Prag RAM preliminar", status.memoryThresholdMb.toString() + " MB")
+                        ProfileLine("Sistem în stare low-memory", if (status.lowMemory) "Da" else "Nu")
                         ProfileLine("Heap maxim JVM", status.appMaxHeapMb.toString() + " MB")
+                        ProfileLine("Heap nativ alocat", status.nativeHeapAllocatedMb.toString() + " MB")
+                        ProfileLine("Heap nativ liber", status.nativeHeapFreeMb.toString() + " MB")
+                        ProfileLine("Memorie proces RSS", status.processRssMb?.let { "$it MB" } ?: "Indisponibil")
+                        ProfileLine("Vârf memorie proces", status.processPeakRssMb?.let { "$it MB" } ?: "Indisponibil")
                         ProfileLine("Stocare liberă", status.storageAvailableMb.toString() + " MB")
                         Text(
                             "Director verificat: " + status.modelDirectory,
