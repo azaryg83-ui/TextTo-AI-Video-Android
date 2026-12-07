@@ -22,7 +22,8 @@ data class VideoAiDeviceProfile(
     val glRenderer: String,
     val glVersion: String,
     val vulkanVersion: String,
-    val vulkanLevel: String
+    val vulkanLevel: String,
+    val nativeVulkan: NativeVulkanInfo
 ) {
     companion object {
         suspend fun inspect(context: Context): VideoAiDeviceProfile = withContext(Dispatchers.IO) {
@@ -57,7 +58,8 @@ data class VideoAiDeviceProfile(
                 glVersion = renderer.second,
                 vulkanVersion = vulkanVersion,
                 vulkanLevel = featureVersion(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)?.toString()
-                    ?: "Nedisponibil"
+                    ?: "Nedisponibil",
+                nativeVulkan = NativeVulkanProbe.run()
             )
         }
 
