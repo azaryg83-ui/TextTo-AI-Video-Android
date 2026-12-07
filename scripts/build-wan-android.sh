@@ -23,9 +23,11 @@ test "$ACTUAL" = "$PIN" || { echo "Unexpected stable-diffusion.cpp commit: $ACTU
 
 # Build the pinned upstream revision unchanged first; Android-specific patch is deferred until the base build passes.
 
-VULKAN_HPP="$WORK/vulkan-hpp"
-mkdir -p "$VULKAN_HPP/vulkan"
-cp /usr/include/vulkan/*.hpp "$VULKAN_HPP/vulkan/"
+VULKAN_HEADERS="$WORK/Vulkan-Headers"
+if [ ! -d "$VULKAN_HEADERS/.git" ]; then
+  git clone --depth 1 --branch v1.3.275 https://github.com/KhronosGroup/Vulkan-Headers.git "$VULKAN_HEADERS"
+fi
+VULKAN_HPP="$VULKAN_HEADERS/include"
 SPIRV_CMAKE="$(find /usr -name SPIRV-HeadersConfig.cmake -printf '%h\n' -quit)"
 test -n "$SPIRV_CMAKE" || { echo "SPIRV-Headers CMake package not found" >&2; exit 1; }
 
