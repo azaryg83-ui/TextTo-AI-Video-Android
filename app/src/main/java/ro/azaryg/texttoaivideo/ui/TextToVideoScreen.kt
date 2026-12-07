@@ -49,6 +49,7 @@ private const val IMAGE_URIS_KEY = "image_uris"
 
 private enum class EditorTab { TEXT, SCENES, MEDIA }
 
+@OptIn(UnstableApi::class)
 @Composable
 fun TextToVideoScreen() {
     val context = LocalContext.current
