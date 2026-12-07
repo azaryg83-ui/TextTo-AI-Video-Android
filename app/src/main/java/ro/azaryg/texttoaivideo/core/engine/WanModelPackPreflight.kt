@@ -20,7 +20,14 @@ data class WanModelPackStatus(
     val modelDirectory: String,
     val components: List<WanModelComponentStatus>,
     val availableRamMb: Long,
+    val totalRamMb: Long,
+    val memoryThresholdMb: Long,
+    val lowMemory: Boolean,
     val appMaxHeapMb: Long,
+    val nativeHeapAllocatedMb: Long,
+    val nativeHeapFreeMb: Long,
+    val processRssMb: Long?,
+    val processPeakRssMb: Long?,
     val storageAvailableMb: Long,
     val readyForModelLoad: Boolean,
     val summary: String
@@ -63,26 +70,61 @@ object WanModelPackPreflight {
 
         val activityManager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
-        val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
-        val appMaxHeapMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
-        val storageAvailableMb = app.filesDir.usableSpace / (1024L * 1024L)
+        val availableRamMb = memoryInfo.availMem / MB
+        val totalRamMb = memoryInfo.totalMem / MB
+        val appMaxHeapMb = Runtime.getRuntime().maxMemory() / MB
+        val nativeHeapAllocatedMb = Debug.getNativeHeapAllocatedSize() / MB
+        val nativeHeapFreeMb = Debug.getNativeHeapFreeSize() / MB
+        val processMemory = readProcessMemory()
+        val storageAvailableMb = app.filesDir.usableSpace / MB
         val components = listOf(diffusion, vae, textEncoder)
         val allPresent = components.all { it.present && !it.ambiguous }
+
+        // A conservative diagnostic floor, not a claim about the backend's exact requirements.
+        // Passing it never authorizes inference; native/GPU allocations still need a separate test.
+        val memoryThresholdMb = 6_144L
         val summary = when {
             !directory.exists() -> "Directorul modelului nu există încă. Nu s-a descărcat nimic."
             components.any { it.ambiguous } -> "Există mai multe fișiere candidate pentru o componentă. Pachetul trebuie clarificat."
             !allPresent -> "Lipsesc una sau mai multe componente. Nu se poate încărca modelul."
-            else -> "Toate cele trei componente au fost găsite. Acesta este doar controlul fișierelor, nu aprobă încă inferența."
+            memoryInfo.lowMemory || availableRamMb < memoryThresholdMb ->
+                "Pachetul este prezent, dar memoria disponibilă este sub pragul conservator de siguranță. Nu încerca încărcarea."
+            else -> "Componentele au fost găsite și memoria de sistem a trecut pragul preliminar. Inferența rămâne blocată până la validarea nativă/GPU."
         }
 
         WanModelPackStatus(
             modelDirectory = directory.absolutePath,
             components = components,
             availableRamMb = availableRamMb,
+            totalRamMb = totalRamMb,
+            memoryThresholdMb = memoryThresholdMb,
+            lowMemory = memoryInfo.lowMemory,
             appMaxHeapMb = appMaxHeapMb,
+            nativeHeapAllocatedMb = nativeHeapAllocatedMb,
+            nativeHeapFreeMb = nativeHeapFreeMb,
+            processRssMb = processMemory["VmRSS"],
+            processPeakRssMb = processMemory["VmHWM"],
             storageAvailableMb = storageAvailableMb,
             readyForModelLoad = false,
             summary = summary
         )
     }
+
+    private fun readProcessMemory(): Map<String, Long> {
+        return try {
+            File("/proc/self/status").useLines { lines ->
+                lines.mapNotNull { line ->
+                    val key = line.substringBefore(':')
+                    if (key != "VmRSS" && key != "VmHWM") return@mapNotNull null
+                    val kb = Regex("""(\\d+)\\s*kB""").find(line)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                        ?: return@mapNotNull null
+                    key to (kb / 1024L)
+                }.toMap()
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private const val MB = 1024L * 1024L
 }
