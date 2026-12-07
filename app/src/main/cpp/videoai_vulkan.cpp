@@ -122,8 +122,7 @@ static bool runQueueSmokeTest(
             diagnostic = "vkBeginCommandBuffer: " + std::to_string(result);
             goto cleanup;
         }
-        vkCmdFillBuffer(device == VK_NULL_HANDLE ? VK_NULL_HANDLE : commandBuffer,
-                        buffer, 0, sizeof(uint32_t) * 4, 0xA17B2026u);
+        vkCmdFillBuffer(commandBuffer, buffer, 0, sizeof(uint32_t) * 4, 0xA17B2026u);
         result = vkEndCommandBuffer(commandBuffer);
         if (result != VK_SUCCESS) {
             diagnostic = "vkEndCommandBuffer: " + std::to_string(result);
