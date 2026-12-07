@@ -1,8 +1,12 @@
 package ro.azaryg.texttoaivideo.ui
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,6 +28,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,13 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
+import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
 
 private const val PREFS_NAME = "text_to_video_draft"
 private const val DRAFT_KEY = "source_text"
+private const val IMAGE_URIS_KEY = "image_uris"
 
-private enum class EditorTab { TEXT, SCENES }
+private enum class EditorTab { TEXT, SCENES, MEDIA }
 
 @Composable
 fun TextToVideoScreen() {
@@ -52,12 +60,48 @@ fun TextToVideoScreen() {
     var selectedTab by remember { mutableStateOf(EditorTab.TEXT) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Introdu textul pentru a pregăti scenele.") }
+    var imageUris by remember {
+        mutableStateOf(
+            preferences.getString(IMAGE_URIS_KEY, "")
+                .orEmpty()
+                .split("\n")
+                .filter { it.isNotBlank() }
+                .map(Uri::parse)
+        )
+    }
+    var secondsPerImage by remember { mutableIntStateOf(5) }
+    var exportStatus by remember { mutableStateOf("Adaugă imagini pentru a crea primul videoclip MP4.") }
+    var isExporting by remember { mutableStateOf(false) }
     val segmenter = remember { SceneSegmenter() }
 
-    // Gestul și butonul Back revin din lista scenelor la editor, fără pierderea textului.
-    BackHandler(enabled = selectedTab == EditorTab.SCENES) {
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selected ->
+        if (selected.isNotEmpty()) {
+            val remaining = ImageSequenceExporter.MAX_IMAGES - imageUris.size
+            val accepted = selected.distinct().filterNot { it in imageUris }.take(remaining.coerceAtLeast(0))
+            accepted.forEach { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                    // The picker may return a temporary grant; the current session can still use it.
+                }
+            }
+            imageUris = imageUris + accepted
+            preferences.edit().putString(IMAGE_URIS_KEY, imageUris.joinToString("\n")).apply()
+            exportStatus = when {
+                accepted.isEmpty() -> "Nu au fost adăugate imagini noi. Limita este ${ImageSequenceExporter.MAX_IMAGES}."
+                else -> "Biblioteca proiectului conține ${imageUris.size} imagini."
+            }
+        }
+    }
+
+    BackHandler(enabled = selectedTab != EditorTab.TEXT) {
         selectedTab = EditorTab.TEXT
-        message = "Te-ai întors la text. Conținutul a fost păstrat."
+        message = "Ai revenit la editor."
     }
 
     Scaffold(
@@ -89,6 +133,12 @@ fun TextToVideoScreen() {
                     enabled = scenes.isNotEmpty(),
                     icon = { Text("S", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Scene") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == EditorTab.MEDIA,
+                    onClick = { selectedTab = EditorTab.MEDIA },
+                    icon = { Text("M", style = MaterialTheme.typography.titleMedium) },
+                    label = { Text("Media") }
                 )
             }
         }
@@ -123,6 +173,40 @@ fun TextToVideoScreen() {
                 },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
+            EditorTab.MEDIA -> MediaContent(
+                imageUris = imageUris,
+                secondsPerImage = secondsPerImage,
+                exportStatus = exportStatus,
+                isExporting = isExporting,
+                onAddImages = { imagePicker.launch(arrayOf("image/*")) },
+                onRemoveImage = { uri ->
+                    imageUris = imageUris.filterNot { it == uri }
+                    preferences.edit().putString(IMAGE_URIS_KEY, imageUris.joinToString("\n")).apply()
+                    exportStatus = "Imagine eliminată din proiect."
+                },
+                onDurationChange = { secondsPerImage = it },
+                onExport = {
+                    if (!isExporting && imageUris.isNotEmpty()) {
+                        isExporting = true
+                        ImageSequenceExporter.export(
+                            context = context,
+                            imageUris = imageUris,
+                            secondsPerImage = secondsPerImage,
+                            onStatus = { exportStatus = it },
+                            onSuccess = { _ ->
+                                isExporting = false
+                                exportStatus = "Videoclip salvat în Galerie → Movies/TextToAIVideo."
+                                Toast.makeText(context, "Videoclip MP4 salvat în telefon.", Toast.LENGTH_LONG).show()
+                            },
+                            onError = { error ->
+                                isExporting = false
+                                exportStatus = error
+                            }
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
+            )
         }
     }
 
@@ -130,7 +214,7 @@ fun TextToVideoScreen() {
         AlertDialog(
             onDismissRequest = { showClearConfirmation = false },
             title = { Text("Ștergi textul?") },
-            text = { Text("Textul și scenele pregătite vor fi șterse. Această acțiune nu poate fi anulată.") },
+            text = { Text("Textul și scenele pregătite vor fi șterse. Imaginile proiectului rămân păstrate.") },
             confirmButton = {
                 TextButton(onClick = {
                     sourceText = ""
@@ -246,7 +330,7 @@ private fun ScenesContent(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(scenes, key = { it.index }) { scene ->
+            itemsIndexed(scenes, key = { _, scene -> scene.index }) { _, scene ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -270,5 +354,144 @@ private fun ScenesContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MediaContent(
+    imageUris: List<Uri>,
+    secondsPerImage: Int,
+    exportStatus: String,
+    isExporting: Boolean,
+    onAddImages: () -> Unit,
+    onRemoveImage: (Uri) -> Unit,
+    onDurationChange: (Int) -> Unit,
+    onExport: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Montaj și export MP4", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Adaugă imagini și construiește un videoclip pe telefon.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(onClick = onAddImages, enabled = !isExporting, modifier = Modifier.weight(1f)) {
+                Text("＋ Adaugă imagini")
+            }
+            Text(
+                "${imageUris.size}/${ImageSequenceExporter.MAX_IMAGES}",
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        if (imageUris.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Biblioteca proiectului este goală", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Selectează imagini din telefon. Le vom uni într-un singur fișier MP4.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                itemsIndexed(imageUris, key = { _, uri -> uri.toString() }) { index, uri ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "${index + 1}.",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                getDisplayName(LocalContext.current, uri),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(onClick = { onRemoveImage(uri) }, enabled = !isExporting) {
+                                Text("Elimină")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Durata fiecărei imagini: $secondsPerImage secunde", style = MaterialTheme.typography.labelLarge)
+            Slider(
+                value = secondsPerImage.toFloat(),
+                onValueChange = { onDurationChange(it.toInt().coerceIn(2, 15)) },
+                valueRange = 2f..15f,
+                steps = 12,
+                enabled = !isExporting
+            )
+            Text(
+                "Durată estimată: ${imageUris.size * secondsPerImage} secunde",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Button(
+            onClick = onExport,
+            enabled = imageUris.isNotEmpty() && !isExporting,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (isExporting) "Se exportă…" else "Generează videoclip MP4")
+        }
+
+        Text(
+            exportStatus,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun getDisplayName(context: Context, uri: Uri): String {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        } ?: uri.lastPathSegment ?: "Imagine"
+    } catch (_: Exception) {
+        uri.lastPathSegment ?: "Imagine"
     }
 }
