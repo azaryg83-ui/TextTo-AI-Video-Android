@@ -21,7 +21,7 @@ The current Media tab is a real image-sequence video renderer, not AI video gene
 
 ## Latest CI status
 
-- Alpha09 runtime integration is committed, but its first GitHub Actions run ended with `startup_failure` before a runner/job was created. This is infrastructure startup failure, not a source compilation result. The last successful CI build is Build 64, which predates the Alpha09 runtime integration. Do not treat Alpha09 as build-verified until a new Actions run completes successfully.
+- The isolated Hosted runner diagnostic completed successfully on 2026-12-07. It confirms GitHub provisioned an Ubuntu 24.04 runner and executed the smoke-test commands. This does not yet validate the Android build; the next check is a fresh Android workflow run.
 
 ## Build and verification
 
