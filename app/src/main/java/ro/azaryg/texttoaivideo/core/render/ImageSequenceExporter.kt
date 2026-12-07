@@ -120,7 +120,9 @@ object ImageSequenceExporter {
         val movies = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
             ?: error("Folderul Movies nu este disponibil.")
         val destination = File(movies, displayName)
-        FileInputStream(source).use { input -> destination.outputStream().use(input::copyTo) }
+        FileInputStream(source).use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
+        }
         MediaScannerConnection.scanFile(context, arrayOf(destination.absolutePath), arrayOf("video/mp4"), null)
         return Uri.fromFile(destination)
     }
