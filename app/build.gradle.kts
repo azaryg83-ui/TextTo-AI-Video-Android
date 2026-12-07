@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "ro.azaryg.texttoaivideo"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "ro.azaryg.texttoaivideo"
