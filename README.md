@@ -19,6 +19,10 @@ Implemented in source:
 
 The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe, a GPU-queue fill/readback test, and a small compute-shader dispatch/readback test. The project now builds a pinned MIT-licensed stable-diffusion.cpp Wan backend for Android arm64/Vulkan and packages its native CLI executable. The AI diagnostics screen now includes a runtime smoke test that attempts to launch the extracted executable with `--help`, without loading a model. This confirms process launch only; model download, generation process supervision, memory preflight, and actual video inference remain unfinished. The build requires `glslangValidator` (`glslang-tools`) to compile `app/src/main/shaders/compute_smoke.comp` into the app asset `compute_smoke.spv`. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
 
+## Latest CI status
+
+- Alpha09 runtime integration is committed, but its first GitHub Actions run ended with `startup_failure` before a runner/job was created. This is infrastructure startup failure, not a source compilation result. The last successful CI build is Build 64, which predates the Alpha09 runtime integration. Do not treat Alpha09 as build-verified until a new Actions run completes successfully.
+
 ## Build and verification
 
 GitHub Actions runs unit tests and assembles a debug APK. A successful CI build confirms Kotlin/C++ compilation and unit tests, not runtime Vulkan compute support or model inference on a physical phone.
