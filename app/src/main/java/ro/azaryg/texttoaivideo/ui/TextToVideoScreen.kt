@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
 import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
+import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
+import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
@@ -529,6 +531,8 @@ private fun AiVideoReadinessContent(
     var checkingWan by remember { mutableStateOf(false) }
     var wanResult by remember { mutableStateOf<String?>(null) }
     var wanPassed by remember { mutableStateOf(false) }
+    var checkingModelPack by remember { mutableStateOf(false) }
+    var modelPackStatus by remember { mutableStateOf<WanModelPackStatus?>(null) }
 
     LazyColumn(
         modifier = modifier.padding(16.dp),
@@ -614,6 +618,45 @@ private fun AiVideoReadinessContent(
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(result, style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (!checkingModelPack) {
+                                checkingModelPack = true
+                                scope.launch {
+                                    modelPackStatus = WanModelPackPreflight.inspect(context)
+                                    checkingModelPack = false
+                                }
+                            }
+                        },
+                        enabled = !checkingModelPack,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (checkingModelPack) "Se verifică fișierele…" else "Verifică pachetul modelului")
+                    }
+                    modelPackStatus?.let { status ->
+                        Text(status.summary, style = MaterialTheme.typography.bodySmall)
+                        status.components.forEach { component ->
+                            val state = when {
+                                component.ambiguous -> "Ambiguu – mai multe fișiere"
+                                component.present -> "Găsit · " + component.sizeMb + " MB"
+                                else -> "Lipsește"
+                            }
+                            ProfileLine(component.label, component.fileName?.let { it + " · " + state } ?: state)
+                        }
+                        ProfileLine("RAM disponibilă acum", status.availableRamMb.toString() + " MB")
+                        ProfileLine("Heap maxim JVM", status.appMaxHeapMb.toString() + " MB")
+                        ProfileLine("Stocare liberă", status.storageAvailableMb.toString() + " MB")
+                        Text(
+                            "Director verificat: " + status.modelDirectory,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Verificarea nu descarcă și nu încarcă modelul. Inferența rămâne blocată până la validarea memoriei native.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
