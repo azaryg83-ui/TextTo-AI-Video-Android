@@ -1,0 +1,50 @@
+package ro.azaryg.texttoaivideo.core.device
+
+data class NativeVulkanInfo(
+    val available: Boolean,
+    val deviceName: String,
+    val apiVersion: String,
+    val computeQueue: Boolean,
+    val deviceLocalMemoryMb: Long,
+    val maxStorageBufferMb: Long,
+    val diagnostic: String
+)
+
+object NativeVulkanProbe {
+    private val libraryLoaded: Boolean = try {
+        System.loadLibrary("videoai_vulkan")
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private external fun inspect(): Array<String>
+
+    fun run(): NativeVulkanInfo {
+        if (!libraryLoaded) {
+            return NativeVulkanInfo(
+                false, "Indisponibil", "Indisponibil", false, 0, 0,
+                "Biblioteca nativă Vulkan nu a putut fi încărcată."
+            )
+        }
+        return try {
+            val result = inspect()
+            NativeVulkanInfo(
+                available = result.getOrNull(0) == "true",
+                deviceName = result.getOrNull(1) ?: "Necunoscut",
+                apiVersion = result.getOrNull(2) ?: "Necunoscut",
+                computeQueue = result.getOrNull(3) == "true",
+                deviceLocalMemoryMb = result.getOrNull(4)?.toLongOrNull() ?: 0,
+                maxStorageBufferMb = result.getOrNull(5)?.toLongOrNull() ?: 0,
+                diagnostic = result.getOrNull(6) ?: "Rezultat incomplet"
+            )
+        } catch (error: Exception) {
+            NativeVulkanInfo(
+                false, "Indisponibil", "Indisponibil", false, 0, 0,
+                error.message ?: "Eroare la interogarea Vulkan."
+            )
+        }
+    }
+}
