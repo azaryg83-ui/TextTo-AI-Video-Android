@@ -15,8 +15,8 @@ android {
         applicationId = "ro.azaryg.texttoaivideo"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.1.0-alpha05"
+        versionCode = 6
+        versionName = "0.1.0-alpha06"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -50,3 +50,26 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+val compileVulkanComputeShader by tasks.registering(Exec::class) {
+    val shaderSource = layout.projectDirectory.file("src/main/shaders/compute_smoke.comp")
+    val shaderOutput = layout.projectDirectory.file("src/main/assets/compute_smoke.spv")
+    inputs.file(shaderSource)
+    outputs.file(shaderOutput)
+    doFirst {
+        shaderOutput.asFile.parentFile.mkdirs()
+    }
+    commandLine(
+        "glslangValidator",
+        "-V",
+        shaderSource.asFile.absolutePath,
+        "-o",
+        shaderOutput.asFile.absolutePath
+    )
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(compileVulkanComputeShader)
+}
+
