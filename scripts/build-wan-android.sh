@@ -28,6 +28,9 @@ if [ ! -d "$VULKAN_HEADERS/.git" ]; then
   git clone --depth 1 --branch v1.3.275 https://github.com/KhronosGroup/Vulkan-Headers.git "$VULKAN_HEADERS"
 fi
 VULKAN_HPP="$VULKAN_HEADERS/include"
+SPIRV_HEADERS="$WORK/spirv-headers/include"
+mkdir -p "$SPIRV_HEADERS"
+cp -a /usr/include/spirv "$SPIRV_HEADERS/"
 SPIRV_CMAKE="$(find /usr -name SPIRV-HeadersConfig.cmake -printf '%h\n' -quit)"
 test -n "$SPIRV_CMAKE" || { echo "SPIRV-Headers CMake package not found" >&2; exit 1; }
 
@@ -37,7 +40,7 @@ cmake -S "$SOURCE" -B "$BUILD" \
   -DANDROID_ABI=arm64-v8a \
   -DANDROID_PLATFORM=android-28 \
   -DANDROID_STL=c++_static \
-  -DCMAKE_CXX_FLAGS="-I$VULKAN_HPP -I/usr/include" \
+  -DCMAKE_CXX_FLAGS="-I$VULKAN_HPP -I$SPIRV_HEADERS" \
   -DSPIRV-Headers_DIR="$SPIRV_CMAKE" \
   -DGGML_OPENMP=OFF \
   -DSD_VULKAN=ON \
