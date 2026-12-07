@@ -553,6 +553,12 @@ private fun AiVideoReadinessContent(
                         ProfileLine("OpenGL ES", profile.glVersion)
                         ProfileLine("Vulkan", profile.vulkanVersion)
                         ProfileLine("Nivel Vulkan", profile.vulkanLevel)
+                        ProfileLine("Dispozitiv Vulkan detectat", profile.nativeVulkan.deviceName)
+                        ProfileLine("Vulkan nativ", if (profile.nativeVulkan.available) "Disponibil" else "Indisponibil")
+                        ProfileLine("Vulkan Compute", if (profile.nativeVulkan.computeQueue) "Suportat" else "Nedetectat")
+                        ProfileLine("Memorie GPU locală", "${profile.nativeVulkan.deviceLocalMemoryMb} MB")
+                        ProfileLine("Buffer GPU maxim", "${profile.nativeVulkan.maxStorageBufferMb} MB")
+                        ProfileLine("Test Vulkan", profile.nativeVulkan.diagnostic)
                         ProfileLine("RAM totală", "${String.format("%.1f", profile.totalRamMb / 1024.0)} GB")
                         ProfileLine("RAM disponibilă acum", "${profile.availableRamMb} MB")
                         ProfileLine("Limită memorie aplicație", "${profile.appMemoryClassMb} MB")
@@ -573,9 +579,9 @@ private fun AiVideoReadinessContent(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Model candidat: Wan 2.1 T2V 1.3B", style = MaterialTheme.typography.titleMedium)
-                    Text("Pachet de modele: aproximativ 4,73 GB, descărcat o singură dată. Generarea ar rula local după instalare.")
+                    Text("Pachetul candidat ocupă aproximativ 4,73 GB. Descărcarea nu este activată până când verificarea Vulkan Compute și memoria nu confirmă o configurație sigură.")
                     Text(
-                        "Motorul video AI nu este încă integrat. Mai întâi verificăm dacă driverul Vulkan al GPU-ului poate rula modelul în siguranță.",
+                        "Motorul video AI nu este încă integrat. Acest test interoghează direct driverul Vulkan și caută o coadă de calcul GPU; rezultatul nu garantează încă faptul că modelul încape în memoria disponibilă.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
