@@ -22,7 +22,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "ndk;27.1.12297006"
           sudo apt-get update
-          sudo apt-get install -y libvulkan-dev glslang-tools spirv-headers
+          sudo apt-get install -y libvulkan-dev glslang-tools glslc spirv-headers
       - name: Build pinned Wan 2.1 Vulkan engine
         env:
           VIDEOAI_BUILD_JOBS: "2"
