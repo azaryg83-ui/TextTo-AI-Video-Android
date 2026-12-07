@@ -11,12 +11,13 @@ Implemented in source:
 - Multi-image import through Android's document picker, with persisted URI read access and a 20-image project limit.
 - Native MP4 rendering pipeline using AndroidX Media3 Transformer: each selected image becomes a timed video segment, rendered at 30 fps with H.264.
 - Native Vulkan capability probe (NDK/JNI): enumerates the physical GPU, API version, compute queue availability, device-local heap size and maximum storage-buffer range.
-- Vulkan queue smoke test: submits a tiny buffer-fill command, waits for completion, and verifies the readback. This validates queue submission and synchronization, not yet shader execution.
+- Vulkan queue smoke test: submits a tiny buffer-fill command, waits for completion, and verifies the readback.
+- Vulkan compute-shader smoke test: compiles a minimal GLSL compute shader to SPIR-V during the Android build, dispatches one 64-thread workgroup, applies a compute-to-host memory barrier, and verifies 64 transformed integers by readback. This validates basic shader execution, descriptor/storage-buffer support and synchronization; it is not AI inference.
 - Exported MP4 is copied to the phone's Movies/TextToAIVideo gallery folder on Android 10+; older Android versions use the app's Movies folder.
 
 ## Important scope and limitations
 
-The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe and a small GPU-queue fill/readback smoke test; it does not yet execute a compute shader, load model weights or generate video. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
+The current Media tab is a real image-sequence video renderer, not AI video generation. The AI Video tab performs a native Vulkan hardware probe, a GPU-queue fill/readback test, and a small compute-shader dispatch/readback test. It does not yet load AI model weights or generate video. The build requires `glslangValidator` (`glslang-tools`) to compile `app/src/main/shaders/compute_smoke.comp` into the app asset `compute_smoke.spv`. It does not yet create new AI images, animate subjects with generative motion, add transitions, generate narration, synchronize subtitles, or offer a full preview/timeline editor. Do not present these as implemented.
 
 ## Build and verification
 
