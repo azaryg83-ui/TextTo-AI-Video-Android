@@ -116,7 +116,7 @@ object WanModelPackPreflight {
                 lines.mapNotNull { line ->
                     val key = line.substringBefore(':')
                     if (key != "VmRSS" && key != "VmHWM") return@mapNotNull null
-                    val kb = Regex("""(\\d+)\\s*kB""").find(line)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    val kb = line.substringAfter(':').trim().substringBefore(' ').toLongOrNull()
                         ?: return@mapNotNull null
                     key to (kb / 1024L)
                 }.toMap()
