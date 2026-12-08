@@ -36,6 +36,8 @@ import kotlinx.coroutines.withContext
 import ro.azaryg.texttoaivideo.core.engine.WanModelDownloadProgress
 import ro.azaryg.texttoaivideo.core.engine.WanModelFileSpec
 import ro.azaryg.texttoaivideo.core.engine.WanModelInstaller
+import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
+import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
 import ro.azaryg.texttoaivideo.core.engine.WanModelFileState
 import java.util.Locale
 
@@ -60,6 +62,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     var activeJob by remember { mutableStateOf<Job?>(null) }
     var activeFileId by remember { mutableStateOf<String?>(null) }
     var verifyingFileId by remember { mutableStateOf<String?>(null) }
+    var diagnostic by remember { mutableStateOf<WanModelPackStatus?>(null) }
+    var diagnosticRunning by remember { mutableStateOf(false) }
     var pageMessage by remember { mutableStateOf("Modelele sunt păstrate în spațiul privat al aplicației.") }
     var showDelete by remember { mutableStateOf<WanModelFileSpec?>(null) }
 
@@ -96,6 +100,22 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             throw error
         } finally {
             activeFileId = null
+        }
+    }
+
+    fun runDiagnostic() {
+        if (diagnosticRunning || activeJob?.isActive == true || verifyingFileId != null) return
+        scope.launch {
+            diagnosticRunning = true
+            pageMessage = "Se verifică fișierele și memoria disponibilă…"
+            try {
+                diagnostic = WanModelPackPreflight.inspect(context)
+                pageMessage = diagnostic?.summary.orEmpty()
+            } catch (error: Exception) {
+                pageMessage = "Diagnosticul a eșuat: \${error.message.orEmpty()}"
+            } finally {
+                diagnosticRunning = false
+            }
         }
     }
 
@@ -192,9 +212,40 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 }
                 OutlinedButton(
                     onClick = { refreshFiles(); pageMessage = "Lista fișierelor a fost actualizată." },
-                    enabled = activeJob?.isActive != true,
+                    enabled = activeJob?.isActive != true && !diagnosticRunning,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Reîmprospătează starea") }
+                OutlinedButton(
+                    onClick = { runDiagnostic() },
+                    enabled = activeJob?.isActive != true && !diagnosticRunning && verifyingFileId == null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (diagnosticRunning) "Se verifică…" else "Diagnostic modele și memorie") }
+            }
+        }
+
+        diagnostic?.let { status ->
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Diagnostic dispozitiv", style = MaterialTheme.typography.titleMedium)
+                    Text(status.summary, style = MaterialTheme.typography.bodySmall)
+                    Text("RAM disponibil: \${status.availableRamMb} MB / \${status.totalRamMb} MB")
+                    Text("Prag preliminar: \${status.memoryThresholdMb} MB · Low memory: \${if (status.lowMemory) "Da" else "Nu"}")
+                    Text("Heap maxim aplicație: \${status.appMaxHeapMb} MB")
+                    Text("Spațiu intern liber: \${status.storageAvailableMb} MB")
+                    status.components.forEach { component ->
+                        val state = when {
+                            component.ambiguous -> "mai multe fișiere candidate"
+                            component.present -> "prezent"
+                            else -> "lipsește"
+                        }
+                        Text("\${component.label}: $state", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "Acest diagnostic nu confirmă încărcarea Vulkan sau inferența. Nu autorizează pornirea generării.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
