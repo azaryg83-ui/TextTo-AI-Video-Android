@@ -43,6 +43,8 @@ import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
 import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
+import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbe
+import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbeResult
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
@@ -533,6 +535,8 @@ private fun AiVideoReadinessContent(
     var wanPassed by remember { mutableStateOf(false) }
     var checkingModelPack by remember { mutableStateOf(false) }
     var modelPackStatus by remember { mutableStateOf<WanModelPackStatus?>(null) }
+    var runningNativeProbe by remember { mutableStateOf(false) }
+    var nativeProbeResult by remember { mutableStateOf<NativeMemoryProbeResult?>(null) }
 
     LazyColumn(
         modifier = modifier.padding(16.dp),
@@ -663,6 +667,50 @@ private fun AiVideoReadinessContent(
                             "Verificarea nu descarcă și nu încarcă modelul. Inferența rămâne blocată până la validarea memoriei native.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Test controlat de memorie nativă", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Alocă temporar maximum 16 MB în blocuri de 4 MB, atinge paginile și păstrează o rezervă de cel puțin 1,5 GB RAM. Nu încarcă modelul și nu alocă memorie Vulkan."
+                    )
+                    Button(
+                        onClick = {
+                            if (!runningNativeProbe) {
+                                runningNativeProbe = true
+                                nativeProbeResult = null
+                                scope.launch {
+                                    nativeProbeResult = NativeMemoryProbe.run(context)
+                                    runningNativeProbe = false
+                                }
+                            }
+                        },
+                        enabled = !runningNativeProbe,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (runningNativeProbe) "Se testează memoria…" else "Testează memoria nativă")
+                    }
+                    nativeProbeResult?.let { result ->
+                        Text(
+                            if (result.passed) "Alocarea nativă controlată a reușit." else "Testul nu a trecut complet.",
+                            color = if (result.passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        ProfileLine("Alocat temporar", "${result.allocatedMb} MB")
+                        ProfileLine("RAM disponibilă la început", "${result.baselineAvailableMb} MB")
+                        ProfileLine("Cel mai mic nivel RAM observat", "${result.lowestAvailableMb} MB")
+                        ProfileLine("RSS înainte / după", "${result.rssBeforeMb?.toString() ?: "—"} / ${result.rssAfterMb?.toString() ?: "—"} MB")
+                        ProfileLine("Heap nativ înainte / după", "${result.nativeHeapBeforeMb} / ${result.nativeHeapAfterMb} MB")
+                        Text(result.message, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Rezultatul validează doar alocări RAM native/directe limitate. Nu dovedește că Vulkan sau Wan pot încărca modelul.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
