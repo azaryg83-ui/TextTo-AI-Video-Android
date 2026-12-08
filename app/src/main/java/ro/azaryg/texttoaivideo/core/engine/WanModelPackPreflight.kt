@@ -57,7 +57,7 @@ object WanModelPackPreflight {
 
         val diffusion = find("Wan 2.1 T2V 1.3B", { name ->
             name.contains("wan") && name.contains("1.3b") &&
-                name.endsWith(".safetensors") &&
+                (name.endsWith(".safetensors") || name.endsWith(".gguf")) &&
                 !name.contains("vae") && !name.contains("umt5") && !name.contains("encoder")
         })
         val vae = find("Wan 2.1 VAE", { name ->
