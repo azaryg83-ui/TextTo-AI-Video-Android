@@ -1,6 +1,11 @@
 name: Alpha24 signed with original Alpha23 identity
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/alpha24-original-signing-main.yml
   workflow_dispatch:
 
 permissions:
