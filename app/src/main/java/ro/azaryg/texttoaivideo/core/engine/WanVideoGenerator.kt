@@ -77,7 +77,7 @@ object WanVideoGenerator {
             "--stream-layers",
             "--mmap",
             "--diffusion-fa",
-            "--conv-direct", "on",
+            "--vae-conv-direct",
             "--vae-tiling",
             "--video-frames", "9",
             "--flow-shift", "3.0",
