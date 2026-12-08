@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.azaryg.texttoaivideo.core.device.NativeVulkanInfo
+import ro.azaryg.texttoaivideo.core.device.NativeVulkanProbe
 import ro.azaryg.texttoaivideo.core.engine.WanModelDownloadProgress
 import ro.azaryg.texttoaivideo.core.engine.WanModelFileSpec
 import ro.azaryg.texttoaivideo.core.engine.WanModelInstaller
@@ -63,6 +68,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     var activeFileId by remember { mutableStateOf<String?>(null) }
     var verifyingFileId by remember { mutableStateOf<String?>(null) }
     var diagnostic by remember { mutableStateOf<WanModelPackStatus?>(null) }
+    var vulkanDiagnostic by remember { mutableStateOf<NativeVulkanInfo?>(null) }
     var diagnosticRunning by remember { mutableStateOf(false) }
     var pageMessage by remember { mutableStateOf("Modelele sunt păstrate în spațiul privat al aplicației.") }
     var showDelete by remember { mutableStateOf<WanModelFileSpec?>(null) }
@@ -110,7 +116,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             pageMessage = "Se verifică fișierele și memoria disponibilă…"
             try {
                 diagnostic = WanModelPackPreflight.inspect(context)
-                pageMessage = diagnostic?.summary.orEmpty()
+                vulkanDiagnostic = withContext(Dispatchers.IO) { NativeVulkanProbe.run(context) }
+                pageMessage = "Diagnostic complet. Testele Vulkan verifică GPU-ul, nu inferența Wan."
             } catch (error: Exception) {
                 pageMessage = "Diagnosticul a eșuat: ${error.message.orEmpty()}"
             } finally {
@@ -225,12 +232,15 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
 
         diagnostic?.let { status ->
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Diagnostic dispozitiv", style = MaterialTheme.typography.titleMedium)
                     Text(status.summary, style = MaterialTheme.typography.bodySmall)
                     Text("RAM disponibil: ${status.availableRamMb} MB / ${status.totalRamMb} MB")
                     Text("Prag preliminar: ${status.memoryThresholdMb} MB · Low memory: ${if (status.lowMemory) "Da" else "Nu"}")
+                    Text("Clasă memorie aplicație: ${status.appMemoryClassMb} MB")
                     Text("Heap maxim aplicație: ${status.appMaxHeapMb} MB")
+                    Text("Heap nativ alocat / liber: ${status.nativeHeapAllocatedMb} / ${status.nativeHeapFreeMb} MB")
+                    Text("RAM proces RSS / vârf: ${status.processRssMb?.let { "$it MB" } ?: "indisponibil"} / ${status.processPeakRssMb?.let { "$it MB" } ?: "indisponibil"}")
                     Text("Spațiu intern liber: ${status.storageAvailableMb} MB")
                     status.components.forEach { component ->
                         val state = when {
@@ -245,6 +255,26 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+
+
+        vulkanDiagnostic?.let { gpu ->
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Diagnostic GPU Vulkan", style = MaterialTheme.typography.titleMedium)
+                        Text("Dispozitiv: ${gpu.deviceName}")
+                        Text("Vulkan API: ${gpu.apiVersion}")
+                        Text("Vulkan disponibil: ${if (gpu.available) "Da" else "Nu"} · coadă compute: ${if (gpu.computeQueue) "Da" else "Nu"}")
+                        Text("Memorie GPU locală raportată: ${gpu.deviceLocalMemoryMb} MB")
+                        Text("Limită storage buffer: ${gpu.maxStorageBufferMb} MB")
+                        Text("Test coadă GPU: ${gpu.queueExecutionTest}")
+                        Text("Test shader compute: ${gpu.computeShaderTest}")
+                        Text(gpu.diagnostic, style = MaterialTheme.typography.bodySmall)
+                        Text("Aceste teste nu încarcă modelele Wan și nu confirmă inferența AI.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
