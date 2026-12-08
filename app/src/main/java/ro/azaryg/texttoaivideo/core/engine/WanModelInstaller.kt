@@ -20,10 +20,12 @@ data class WanModelFileSpec(
     val repository: String,
     val revision: String,
     val sizeBytes: Long,
-    val role: String
+    val role: String,
+    val repositoryPath: String = fileName,
+    val expectedSha256: String? = null
 ) {
     val downloadUrl: String
-        get() = "https://huggingface.co/${repository}/resolve/${revision}/${fileName}?download=true"
+        get() = "https://huggingface.co/${repository}/resolve/${revision}/${repositoryPath}?download=true"
 
     val checksumUrl: String
         get() = "https://huggingface.co/${repository}/resolve/${revision}/SHA256SUMS"
@@ -56,12 +58,14 @@ object WanModelInstaller {
     val catalog = listOf(
         WanModelFileSpec(
             id = "diffusion",
-            title = "Wan 2.1 T2V 1.3B · Q4",
-            fileName = "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
-            repository = "off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
-            revision = "e3958d3979bfceee5598f6abe89b1515de8d4bfb",
-            sizeBytes = 816_000_000L,
-            role = "Modelul principal de generare video"
+            title = "Wan 2.1 T2V 1.3B · FP16 oficial",
+            fileName = "wan2.1_t2v_1.3B_fp16.safetensors",
+            repository = "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
+            revision = "076edd32f85faa9a30e6f6421c22089fb68ad390",
+            sizeBytes = 3_050_000_000L,
+            role = "Modelul principal Wan 2.1 T2V 1.3B",
+            repositoryPath = "split_files/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors",
+            expectedSha256 = "be531024cd9018cb5b48c40cfbb6a6191645b1c792eb8bf4f8c1c6e10f924dc5"
         ),
         WanModelFileSpec(
             id = "encoder",
@@ -249,6 +253,7 @@ object WanModelInstaller {
     }
 
     private fun fetchExpectedSha256(spec: WanModelFileSpec): String {
+        spec.expectedSha256?.let { return it }
         val connection = (URL(spec.checksumUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
