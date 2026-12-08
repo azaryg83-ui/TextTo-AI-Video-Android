@@ -82,3 +82,12 @@ Alpha13 adds a non-invasive CLI capability probe. The Android app parses the bun
 - The Q4 pack is approximately 4.725 GB decimal. The app does not download anything automatically.
 - Download resume is app-managed and resumes when the user returns to the Model Manager; this milestone does not claim an always-running background service.
 - Model installation and SHA-256 verification do not prove that the Redmi Mali-G57 can safely load the weights or complete inference. Actual device inference remains a separate validation gate.
+
+
+## Alpha17 — extended device preflight
+
+- Expands the Model Manager diagnostic with Android application memory class, native heap allocation/free values, and process RSS/peak RSS.
+- Runs the existing bounded native Vulkan inspection from the Model Manager and displays the GPU name, API version, compute-queue result, device-local memory report, storage-buffer limit, queue execution test, and compute-shader test.
+- Makes the memory diagnostic card internally scrollable so all diagnostic fields remain reachable on smaller phone screens.
+- Keeps model inference explicitly unapproved: Vulkan smoke tests are not Wan model loading or video generation.
+- Increments Android versionCode/versionName to 17 / 0.1.0-alpha17. The application ID and existing debug signing cache key remain unchanged so the APK can update Alpha16 in place.
