@@ -23,6 +23,8 @@ class WanModelInstallerCatalogTest {
             assertTrue(component.downloadUrl.startsWith("https://huggingface.co/"))
             assertTrue(component.checksumUrl.endsWith("/SHA256SUMS"))
             assertTrue(component.repository.startsWith("off-grid-ai/"))
+            assertEquals(40, component.revision.length)
+            assertTrue(component.downloadUrl.contains("/resolve/${component.revision}/"))
         }
     }
 
