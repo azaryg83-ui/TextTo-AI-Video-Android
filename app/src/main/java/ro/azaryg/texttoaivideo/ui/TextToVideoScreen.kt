@@ -550,6 +550,7 @@ private fun AiVideoReadinessContent(
     var generationPrompt by remember { mutableStateOf("") }
     var generatingVideo by remember { mutableStateOf(false) }
     var generationStatus by remember { mutableStateOf<String?>(null) }
+    var generationLogs by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LazyColumn(
         modifier = modifier.padding(16.dp),
@@ -588,10 +589,18 @@ private fun AiVideoReadinessContent(
                             if (!generatingVideo && generationPrompt.isNotBlank()) {
                                 generatingVideo = true
                                 generationStatus = "Se pregătește motorul și se verifică modelele locale…"
+                                generationLogs = emptyList()
                                 scope.launch {
-                                    val result = WanVideoGenerator.generate(context, generationPrompt)
-                                    generationStatus = result.message
-                                    generatingVideo = false
+                                    try {
+                                        val result = WanVideoGenerator.generate(context, generationPrompt) { line ->
+                                            generationLogs = (generationLogs + line.lineSequence().filter { it.isNotBlank() }.toList()).takeLast(40)
+                                        }
+                                        generationStatus = result.message
+                                    } catch (error: Exception) {
+                                        generationStatus = "Generarea a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                                    } finally {
+                                        generatingVideo = false
+                                    }
                                 }
                             }
                         },
@@ -601,6 +610,14 @@ private fun AiVideoReadinessContent(
                         Text(if (generatingVideo) "Se generează…" else "Generează videoclip AI")
                     }
                     generationStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (generationLogs.isNotEmpty()) {
+                        Text("Jurnalul generării", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            generationLogs.takeLast(8).joinToString("\\n"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
