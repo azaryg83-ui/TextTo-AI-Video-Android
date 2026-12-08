@@ -58,12 +58,12 @@ object WanModelInstaller {
     val catalog = listOf(
         WanModelFileSpec(
             id = "diffusion",
-            title = "Wan 2.1 T2V 1.3B · Q4 mobil",
-            fileName = "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
+            title = "Wan 2.1 T2V 1.3B · Q4 calibrat pentru mobil",
+            fileName = "Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf",
             repository = "off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
             revision = "main",
             sizeBytes = 816_000_000L,
-            role = "Modelul principal Wan 2.1 T2V 1.3B cuantizat pentru memorie redusă"
+            role = "Checkpoint Q4 calibrat recomandat de proiectul modelului pentru inferență cu memorie redusă"
         ),
         WanModelFileSpec(
             id = "encoder",
