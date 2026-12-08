@@ -1,6 +1,7 @@
 package ro.azaryg.texttoaivideo.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -33,6 +34,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +49,7 @@ import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbe
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbeResult
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
-import ro.azaryg.texttoaivideo.core.engine.WanVideoGenerator
+import ro.azaryg.texttoaivideo.core.engine.WanGenerationService
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
@@ -551,6 +554,27 @@ private fun AiVideoReadinessContent(
     var generatingVideo by remember { mutableStateOf(false) }
     var generationStatus by remember { mutableStateOf<String?>(null) }
     var generationLogs by remember { mutableStateOf<List<String>>(emptyList()) }
+    val generationPreferences = remember {
+        context.getSharedPreferences(WanGenerationService.PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    LaunchedEffect(Unit) {
+        generatingVideo = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
+        generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, null)
+        generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
+            .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+    }
+
+    LaunchedEffect(generatingVideo) {
+        while (generatingVideo) {
+            val active = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
+            generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, generationStatus)
+            generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
+                .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+            if (!active) generatingVideo = false
+            else delay(1000)
+        }
+    }
 
     LazyColumn(
         modifier = modifier.padding(16.dp),
@@ -587,27 +611,35 @@ private fun AiVideoReadinessContent(
                     Button(
                         onClick = {
                             if (!generatingVideo && generationPrompt.isNotBlank()) {
-                                generatingVideo = true
-                                generationStatus = "Se pregătește motorul și se verifică modelele locale…"
                                 generationLogs = emptyList()
-                                scope.launch {
-                                    try {
-                                        val result = WanVideoGenerator.generate(context, generationPrompt) { line ->
-                                            generationLogs = (generationLogs + line.lineSequence().filter { it.isNotBlank() }.toList()).takeLast(40)
-                                        }
-                                        generationStatus = result.message
-                                    } catch (error: Exception) {
-                                        generationStatus = "Generarea a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
-                                    } finally {
-                                        generatingVideo = false
-                                    }
+                                generationStatus = "Se pornește serviciul de generare în fundal…"
+                                generatingVideo = true
+                                val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
+                                    action = WanGenerationService.ACTION_START
+                                    putExtra(WanGenerationService.EXTRA_PROMPT, generationPrompt.trim())
+                                }
+                                try {
+                                    ContextCompat.startForegroundService(context, serviceIntent)
+                                } catch (error: Exception) {
+                                    generatingVideo = false
+                                    generationStatus = "Serviciul nu a putut porni: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                                 }
                             }
                         },
                         enabled = !generatingVideo && generationPrompt.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (generatingVideo) "Se generează…" else "Generează videoclip AI")
+                        Text(if (generatingVideo) "Se generează în fundal…" else "Generează videoclip AI")
+                    }
+                    if (generatingVideo) {
+                        OutlinedButton(
+                            onClick = {
+                                context.startService(
+                                    Intent(context, WanGenerationService::class.java).setAction(WanGenerationService.ACTION_STOP)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Oprește generarea") }
                     }
                     generationStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     if (generationLogs.isNotEmpty()) {
