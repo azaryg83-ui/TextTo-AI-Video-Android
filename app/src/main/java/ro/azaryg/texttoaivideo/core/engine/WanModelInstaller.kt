@@ -58,14 +58,12 @@ object WanModelInstaller {
     val catalog = listOf(
         WanModelFileSpec(
             id = "diffusion",
-            title = "Wan 2.1 T2V 1.3B · FP16 oficial",
-            fileName = "wan2.1_t2v_1.3B_fp16.safetensors",
-            repository = "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
-            revision = "076edd32f85faa9a30e6f6421c22089fb68ad390",
-            sizeBytes = 3_050_000_000L,
-            role = "Modelul principal Wan 2.1 T2V 1.3B",
-            repositoryPath = "split_files/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors",
-            expectedSha256 = "be531024cd9018cb5b48c40cfbb6a6191645b1c792eb8bf4f8c1c6e10f924dc5"
+            title = "Wan 2.1 T2V 1.3B · Q4 mobil",
+            fileName = "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
+            repository = "off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
+            revision = "main",
+            sizeBytes = 816_000_000L,
+            role = "Modelul principal Wan 2.1 T2V 1.3B cuantizat pentru memorie redusă"
         ),
         WanModelFileSpec(
             id = "encoder",
