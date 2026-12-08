@@ -96,6 +96,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             uiStates = uiStates + (spec.id to ModelUiState("Eroare: ${error.message.orEmpty()}"))
             pageMessage = "Nu s-a putut instala ${spec.title}."
             refreshFiles()
+            throw error
         } finally {
             activeFileId = null
         }
@@ -129,18 +130,29 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             pageMessage = "Toate componentele sunt deja prezente. Folosește Verifică pentru controlul integrității."
             return
         }
-        val required = missing.sumOf { it.sizeBytes } + 512L * 1024L * 1024L
+        val required = missing.sumOf { spec ->
+            val partial = files.firstOrNull { it.spec.id == spec.id }?.partialBytes ?: 0L
+            (spec.sizeBytes - partial).coerceAtLeast(0L)
+        } + 512L * 1024L * 1024L
         val available = WanModelInstaller.availableStorageBytes(context)
         if (available < required) {
             pageMessage = "Spațiu insuficient. Sunt necesari aproximativ ${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
             return
         }
         activeJob = scope.launch {
-            for (file in missing) {
-                downloadFile(file)
+            try {
+                for (file in missing) downloadFile(file)
+                refreshFiles()
+                pageMessage = "Pachetul selectat a fost instalat și verificat."
+            } catch (cancelled: CancellationException) {
+                pageMessage = "Descărcarea a fost oprită. Fișierul parțial poate fi reluat."
+                throw cancelled
+            } catch (error: Exception) {
+                pageMessage = "Instalarea s-a oprit: ${error.message.orEmpty()}"
+            } finally {
+                activeJob = null
+                refreshFiles()
             }
-            refreshFiles()
-            activeJob = null
         }
     }
 
