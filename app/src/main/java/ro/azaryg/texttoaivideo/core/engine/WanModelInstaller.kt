@@ -145,7 +145,7 @@ object WanModelInstaller {
             connection.connect()
             val response = connection.responseCode
 
-            if (response == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+            if (response == 416) {
                 if (partial.isFile && sha256(partial, coroutineContext).equals(expectedHash, ignoreCase = true)) {
                     if (destination.exists()) destination.delete()
                     if (!partial.renameTo(destination)) error("Nu pot finaliza fișierul descărcat.")
