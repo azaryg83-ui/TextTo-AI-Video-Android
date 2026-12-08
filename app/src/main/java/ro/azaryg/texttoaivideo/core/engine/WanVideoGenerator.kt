@@ -72,8 +72,6 @@ object WanVideoGenerator {
             "-H", "256",
             "--diffusion-fa",
             "--offload-to-cpu",
-            "--max-vram", "1.0",
-            "--stream-layers",
             "--video-frames", "9",
             "--flow-shift", "3.0",
             "-o", output.absolutePath,
