@@ -1,13 +1,10 @@
 package ro.azaryg.texttoaivideo.ui
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -120,7 +117,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
 
     fun startDownload(spec: WanModelFileSpec? = null) {
-        if (activeJob?.isActive == true) return
+        if (activeJob?.isActive == true || verifyingFileId != null) return
         val missing = if (spec == null) {
             files.filterNot { it.installed }.map { it.spec }
         } else {
@@ -212,7 +209,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     spec = spec,
                     fileState = fileState,
                     uiState = state,
-                    busy = activeJob?.isActive == true,
+                    busy = activeJob?.isActive == true || verifyingFileId != null,
                     active = activeFileId == spec.id,
                     onDownload = { startDownload(spec) },
                     onVerify = { verifyFile(spec) },
