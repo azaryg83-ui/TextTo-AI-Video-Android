@@ -68,3 +68,16 @@ Alpha13 adds a non-invasive CLI capability probe. The Android app parses the bun
 - Starts a bounded generation process (45-minute timeout), captures diagnostics, and only reports success when a non-empty AVI output is produced.
 - Uses a conservative 480×272, 9-frame first-generation profile.
 - No model files are bundled or downloaded automatically. Until all three compatible model components are installed, the generation action reports exactly which components are missing. Actual inference on the Redmi Mali-G57 remains unverified.
+
+## Alpha16 — AI Model Manager
+
+- Adds a dedicated Model Manager screen to the bottom navigation.
+- Installs the Wan 2.1 T2V 1.3B Q4 GGUF generator, UMT5-XXL Q4_K_M encoder, and Wan 2.1 VAE into the app-private files/models/wan21-t2v-1.3b directory.
+- Downloads one large component at a time and shows progress, percentage, transferred bytes, and transfer speed.
+- Keeps .part files and HTTP ETag metadata so an interrupted download can resume with HTTP Range requests after reopening the app.
+- Retrieves the SHA256SUMS manifest from the corresponding Hugging Face model repository and verifies each completed file before atomically promoting it into the installed filename. A missing or ambiguous checksum entry blocks installation.
+- Provides per-component verification, deletion, partial-download cleanup, free-space preflight with a 512 MiB reserve, and package-wide sequential installation.
+- Adds the Android INTERNET permission and updates the Wan runner to recognize the official Q4 GGUF filenames.
+- The Q4 pack is approximately 4.725 GB decimal. The app does not download anything automatically.
+- Download resume is app-managed and resumes when the user returns to the Model Manager; this milestone does not claim an always-running background service.
+- Model installation and SHA-256 verification do not prove that the Redmi Mali-G57 can safely load the weights or complete inference. Actual device inference remains a separate validation gate.
