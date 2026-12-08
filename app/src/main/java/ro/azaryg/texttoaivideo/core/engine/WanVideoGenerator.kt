@@ -73,7 +73,6 @@ object WanVideoGenerator {
             "--fa",
             "--vae-conv-direct",
             "--vae-tiling",
-            "--offload-to-cpu",
             "--video-frames", "9",
             "--flow-shift", "3.0",
             "-o", output.absolutePath,
