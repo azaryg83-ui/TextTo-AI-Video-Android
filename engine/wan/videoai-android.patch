@@ -2,7 +2,7 @@ diff --git a/examples/cli/main.cpp b/examples/cli/main.cpp
 index af62a9a..0fc946e 100644
 --- a/examples/cli/main.cpp
 +++ b/examples/cli/main.cpp
-@@ -32,7 +32,15 @@ const char* previews_str[] = {
+@@ -32,6 +32,12 @@ const char* previews_str[] = {
  
  std::regex format_specifier_regex("(?:[^%]|^)(?:%%)*(%\\d{0,3}d)");
  
