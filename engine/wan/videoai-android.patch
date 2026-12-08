@@ -67,3 +67,19 @@ index d14d287..127b818 100644
      if (allow_types.find(wtype) != allow_types.end()) {
          return true;
      }
+
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index 0000000..0000000 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -7507,6 +7507,12 @@ static void ggml_vk_dispatch_pipeline(ggml_backend_vk_context* ctx, vk_context&
+     GGML_ASSERT(wg0 <= ctx->device->properties.limits.maxComputeWorkGroupCount[0] &&
+                 wg1 <= ctx->device->properties.limits.maxComputeWorkGroupCount[1] &&
+                 wg2 <= ctx->device->properties.limits.maxComputeWorkGroupCount[2]);
++    // Mobile UMA graphs can dispatch more pipelines than the graph pre-pass predicts.
++    // Grow descriptor sets on demand instead of aborting during the first inference.
++    if (ctx->descriptor_set_idx >= ctx->descriptor_sets.size()) {
++        ctx->pipeline_descriptor_set_requirements = ctx->descriptor_set_idx + VK_DEVICE_DESCRIPTOR_POOL_SIZE;
++        ggml_pipeline_allocate_descriptor_sets(ctx);
++    }
+     GGML_ASSERT(ctx->descriptor_set_idx < ctx->descriptor_sets.size());
