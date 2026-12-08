@@ -215,7 +215,7 @@ object WanModelInstaller {
             coroutineContext.ensureActive()
             onProgress(WanModelDownloadProgress(spec.id, downloaded, displayTotalBytes, 0L))
             if (downloaded <= 0L || (verifiedTotalBytes > 0L && downloaded != verifiedTotalBytes)) {
-                error("Descărcarea s-a încheiat incomplet (${downloaded} / ${totalBytes} bytes). Fișierul parțial a fost păstrat pentru reluare.")
+                error("Descărcarea s-a încheiat incomplet (${downloaded} / ${displayTotalBytes} bytes). Fișierul parțial a fost păstrat pentru reluare.")
             }
 
             val actualHash = sha256(partial, coroutineContext)
