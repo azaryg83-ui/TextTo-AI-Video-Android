@@ -39,14 +39,14 @@ index d14d287..127b818 100644
          return max_graph_vram_bytes > 0 &&
 -               !sd_backend_is_cpu(runtime_backend) &&
                 !is_multi_device();
-@@ -2738,6 +2736,7 @@ protected:
+@@ -2738,5 +2736,6 @@ protected:
              ~GraphWeightDoneGuard() {
                  if (enabled && runner != nullptr && tensors != nullptr) {
                      runner->free_compute_backend_param_tensors(*tensors);
 +                    runner->free_params_backend_param_tensors(*tensors);
                  }
              }
-@@ -3430,3 +3429,15 @@ public:
+@@ -3430,8 +3429,20 @@ public:
  };
  
  __STATIC_INLINE__ bool support_get_rows(ggml_type wtype) {
