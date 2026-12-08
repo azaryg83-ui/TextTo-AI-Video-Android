@@ -163,7 +163,7 @@ object WanModelInstaller {
             val append = response == HttpURLConnection.HTTP_PARTIAL
             if (append) {
                 val range = connection.getHeaderField("Content-Range").orEmpty()
-                val start = Regex("^bytes (\\\\d+)-", RegexOption.IGNORE_CASE)
+                val start = Regex("^bytes (\\d+)-", RegexOption.IGNORE_CASE)
                     .find(range)?.groupValues?.getOrNull(1)?.toLongOrNull()
                 if (start != offset) {
                     partial.delete()
@@ -175,7 +175,7 @@ object WanModelInstaller {
             val responseEtag = connection.getHeaderField("ETag").orEmpty()
             if (responseEtag.isNotBlank()) etagFile.writeText(responseEtag)
 
-            val contentRangeTotal = Regex("/(\\\\d+)$").find(connection.getHeaderField("Content-Range").orEmpty())
+            val contentRangeTotal = Regex("/(\\d+)$").find(connection.getHeaderField("Content-Range").orEmpty())
                 ?.groupValues?.getOrNull(1)?.toLongOrNull()
             val responseLength = connection.contentLengthLong
             val totalBytes = contentRangeTotal ?: if (responseLength > 0L) {
@@ -231,6 +231,13 @@ object WanModelInstaller {
         }
     }
 
+    suspend fun verify(context: Context, spec: WanModelFileSpec): Boolean = withContext(Dispatchers.IO) {
+        val file = File(modelDirectory(context), spec.fileName)
+        if (!file.isFile || file.length() <= 0L) return@withContext false
+        val expected = fetchExpectedSha256(spec)
+        sha256(file, currentCoroutineContext()).equals(expected, ignoreCase = true)
+    }
+
     fun delete(context: Context, spec: WanModelFileSpec) {
         val directory = modelDirectory(context)
         File(directory, spec.fileName).delete()
@@ -253,7 +260,7 @@ object WanModelInstaller {
             val entry = manifest.lineSequence().mapNotNull { line ->
                 val trimmed = line.trim()
                 if (trimmed.isEmpty() || trimmed.startsWith("#")) return@mapNotNull null
-                val parts = trimmed.split(Regex("\\\\s+"), limit = 2)
+                val parts = trimmed.split(Regex("\\s+"), limit = 2)
                 if (parts.size != 2) return@mapNotNull null
                 val fileName = parts[1].trim().removePrefix("*").trim()
                 if (fileName == spec.fileName && parts[0].matches(Regex("[a-fA-F0-9]{64}"))) parts[0] else null
