@@ -22,10 +22,10 @@ data class WanModelFileSpec(
     val role: String
 ) {
     val downloadUrl: String
-        get() = "https://huggingface.co/\${repository}/resolve/main/\${fileName}?download=true"
+        get() = "https://huggingface.co/${repository}/resolve/main/${fileName}?download=true"
 
     val checksumUrl: String
-        get() = "https://huggingface.co/\${repository}/resolve/main/SHA256SUMS"
+        get() = "https://huggingface.co/${repository}/resolve/main/SHA256SUMS"
 }
 
 data class WanModelFileState(
@@ -86,7 +86,7 @@ object WanModelInstaller {
         val directory = modelDirectory(context)
         return catalog.map { spec ->
             val finalFile = File(directory, spec.fileName)
-            val partialFile = File(directory, "\${spec.fileName}.part")
+            val partialFile = File(directory, "${spec.fileName}.part")
             WanModelFileState(
                 spec = spec,
                 installedBytes = if (finalFile.isFile) finalFile.length() else 0L,
@@ -114,8 +114,8 @@ object WanModelInstaller {
         }
 
         val destination = File(directory, spec.fileName)
-        val partial = File(directory, "\${spec.fileName}.part")
-        val etagFile = File(directory, "\${spec.fileName}.etag")
+        val partial = File(directory, "${spec.fileName}.part")
+        val etagFile = File(directory, "${spec.fileName}.etag")
         val expectedHash = fetchExpectedSha256(spec)
         coroutineContext.ensureActive()
 
@@ -136,7 +136,7 @@ object WanModelInstaller {
             setRequestProperty("Accept-Encoding", "identity")
             setRequestProperty("User-Agent", "TextToAIVideo-Android/0.1")
             if (offset > 0L) {
-                setRequestProperty("Range", "bytes=\${offset}-")
+                setRequestProperty("Range", "bytes=${offset}-")
                 if (previousEtag.isNotBlank()) setRequestProperty("If-Range", previousEtag)
             }
         }
@@ -157,7 +157,7 @@ object WanModelInstaller {
                 error("Serverul a respins reluarea descărcării. Fișierul parțial a fost resetat; apasă din nou Descarcă.")
             }
             if (response != HttpURLConnection.HTTP_OK && response != HttpURLConnection.HTTP_PARTIAL) {
-                error("Serverul de modele a răspuns cu HTTP \${response}.")
+                error("Serverul de modele a răspuns cu HTTP ${response}.")
             }
 
             val append = response == HttpURLConnection.HTTP_PARTIAL
@@ -212,14 +212,14 @@ object WanModelInstaller {
             coroutineContext.ensureActive()
             onProgress(WanModelDownloadProgress(spec.id, downloaded, totalBytes, 0L))
             if (downloaded <= 0L || (totalBytes > 0L && downloaded != totalBytes)) {
-                error("Descărcarea s-a încheiat incomplet (\${downloaded} / \${totalBytes} bytes). Fișierul parțial a fost păstrat pentru reluare.")
+                error("Descărcarea s-a încheiat incomplet (${downloaded} / ${totalBytes} bytes). Fișierul parțial a fost păstrat pentru reluare.")
             }
 
             val actualHash = sha256(partial, coroutineContext)
             if (!actualHash.equals(expectedHash, ignoreCase = true)) {
                 partial.delete()
                 etagFile.delete()
-                error("Verificarea SHA-256 a eșuat pentru \${spec.fileName}. Fișierul invalid a fost șters.")
+                error("Verificarea SHA-256 a eșuat pentru ${spec.fileName}. Fișierul invalid a fost șters.")
             }
 
             if (destination.exists() && !destination.delete()) error("Nu pot înlocui fișierul model existent.")
@@ -241,8 +241,8 @@ object WanModelInstaller {
     fun delete(context: Context, spec: WanModelFileSpec) {
         val directory = modelDirectory(context)
         File(directory, spec.fileName).delete()
-        File(directory, "\${spec.fileName}.part").delete()
-        File(directory, "\${spec.fileName}.etag").delete()
+        File(directory, "${spec.fileName}.part").delete()
+        File(directory, "${spec.fileName}.etag").delete()
     }
 
     private fun fetchExpectedSha256(spec: WanModelFileSpec): String {
@@ -255,7 +255,7 @@ object WanModelInstaller {
         }
         try {
             val response = connection.responseCode
-            if (response != HttpURLConnection.HTTP_OK) error("Nu pot prelua manifestul SHA-256 (HTTP \${response}).")
+            if (response != HttpURLConnection.HTTP_OK) error("Nu pot prelua manifestul SHA-256 (HTTP ${response}).")
             val manifest = connection.inputStream.bufferedReader().use { it.readText() }
             val entry = manifest.lineSequence().mapNotNull { line ->
                 val trimmed = line.trim()
@@ -265,7 +265,7 @@ object WanModelInstaller {
                 val fileName = parts[1].trim().removePrefix("*").trim()
                 if (fileName == spec.fileName && parts[0].matches(Regex("[a-fA-F0-9]{64}"))) parts[0] else null
             }.singleOrNull()
-            return entry ?: error("Manifestul oficial nu conține un checksum SHA-256 unic pentru \${spec.fileName}.")
+            return entry ?: error("Manifestul oficial nu conține un checksum SHA-256 unic pentru ${spec.fileName}.")
         } finally {
             connection.disconnect()
         }
