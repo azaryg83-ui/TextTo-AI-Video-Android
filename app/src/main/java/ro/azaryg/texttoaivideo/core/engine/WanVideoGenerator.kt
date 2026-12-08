@@ -70,6 +70,7 @@ object WanVideoGenerator {
             "--sampling-method", "euler",
             "-W", "480",
             "-H", "272",
+            "--diffusion-fa",
             "--offload-to-cpu",
             "--video-frames", "9",
             "--flow-shift", "3.0",
