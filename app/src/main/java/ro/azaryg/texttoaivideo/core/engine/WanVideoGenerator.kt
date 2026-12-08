@@ -1,6 +1,8 @@
 package ro.azaryg.texttoaivideo.core.engine
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Debug
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -37,7 +39,6 @@ object WanVideoGenerator {
         }
 
         val modelDir = File(app.filesDir, MODEL_DIRECTORY)
-        // Use the Q4 GGUF checkpoint published specifically for stable-diffusion.cpp mobile-sized runs.
         val diffusion = findModel(modelDir, listOf("Wan2.1-T2V-1.3B-Q4_K_S.gguf", "Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf"))
         val vae = File(modelDir, "wan_2.1_vae.safetensors").takeIf { it.isFile && it.length() > 0L }
         val encoder = findModel(modelDir, listOf("umt5-xxl-encoder-Q4_K_M.gguf", "umt5-xxl-encoder-Q8_0.gguf", "umt5_xxl_fp16.safetensors", "umt5-xxl-encoder-Q5_K_M.gguf"))
@@ -59,6 +60,17 @@ object WanVideoGenerator {
         }
         val output = File(outputDir, "wan_${System.currentTimeMillis()}.avi")
         val logFile = File(app.cacheDir, "wan-generation.log")
+
+        // Release reclaimable app memory immediately before native inference.
+        // This does not guarantee enough RAM; Android may still reclaim memory under pressure.
+        System.gc()
+        Runtime.getRuntime().gc()
+        val activityManager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+        val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
+        val nativeHeapMb = Debug.getNativeHeapAllocatedSize() / (1024L * 1024L)
+        onLog("Profil mobil cu memorie redusă: RAM disponibilă ${availableRamMb} MB; heap nativ al aplicației ${nativeHeapMb} MB. Modelul folosește mmap și încărcare pe straturi; memoria necesară inferenței poate depăși disponibilul.")
+
         val args = listOf(
             executable.absolutePath,
             "-M", "vid_gen",
@@ -70,15 +82,16 @@ object WanVideoGenerator {
             "--sampling-method", "euler",
             "-W", "256",
             "-H", "256",
-            // Keep large parameter tensors off the GPU where possible.
-            // These flags are supported by the pinned stable-diffusion.cpp CLI.
+            // Restrict CPU parallelism and the Vulkan graph working set for shared-memory mobile GPUs.
+            "--threads", "2",
             "--offload-to-cpu",
-            "--max-vram", "-1",
+            "--max-vram", "0.5",
             "--stream-layers",
             "--mmap",
             "--diffusion-fa",
             "--vae-conv-direct",
             "--vae-tiling",
+            "--vae-tile-size", "16x16",
             "--video-frames", "9",
             "--flow-shift", "3.0",
             "-o", output.absolutePath,
@@ -87,7 +100,7 @@ object WanVideoGenerator {
 
         var process: Process? = null
         try {
-            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre. Activ: offload CPU, buget VRAM adaptiv, stream pe straturi, mmap, Flash Attention și VAE tiling. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
+            onLog("Pornesc Wan 1.3B la 256×256 și 9 cadre: 2 fire CPU, buget Vulkan 0,5 GiB, offload CPU, mmap, streaming pe straturi și VAE tiles 16×16. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
