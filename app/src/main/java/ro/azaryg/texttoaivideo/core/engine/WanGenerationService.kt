@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 class WanGenerationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var generationJob: Job? = null
+    @Volatile private var stopRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,6 +38,7 @@ class WanGenerationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stopRequested = true
                 generationJob?.cancel(CancellationException("Generation stopped by user"))
                 persist(active = false, status = "Generarea a fost oprită de utilizator.")
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
@@ -49,6 +51,7 @@ class WanGenerationService : Service() {
         }
 
         if (generationJob?.isActive == true) return START_STICKY
+        stopRequested = false
         val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val restoredPrompt = if (intent == null) preferences.getString(KEY_PROMPT, "").orEmpty() else ""
         val prompt = (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt).trim()
@@ -94,7 +97,10 @@ class WanGenerationService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } catch (cancelled: CancellationException) {
-                persist(active = false, status = "Generarea a fost întreruptă.")
+                persist(
+                    active = false,
+                    status = if (stopRequested) "Generarea a fost oprită de utilizator." else "Generarea a fost întreruptă."
+                )
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
