@@ -70,7 +70,7 @@ object WanVideoGenerator {
             "--sampling-method", "euler",
             "-W", "256",
             "-H", "256",
-            "--diffusion-fa",
+            "--fa",
             "--vae-conv-direct",
             "--vae-tiling",
             "--offload-to-cpu",
@@ -82,7 +82,7 @@ object WanVideoGenerator {
 
         var process: Process? = null
         try {
-            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre, cu offload CPU, Flash Attention și VAE tiling.")
+            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre, cu Flash Attention, VAE direct și VAE tiling.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
