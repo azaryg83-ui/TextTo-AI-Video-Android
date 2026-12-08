@@ -18,14 +18,15 @@ data class WanModelFileSpec(
     val title: String,
     val fileName: String,
     val repository: String,
+    val revision: String,
     val sizeBytes: Long,
     val role: String
 ) {
     val downloadUrl: String
-        get() = "https://huggingface.co/${repository}/resolve/main/${fileName}?download=true"
+        get() = "https://huggingface.co/${repository}/resolve/${revision}/${fileName}?download=true"
 
     val checksumUrl: String
-        get() = "https://huggingface.co/${repository}/resolve/main/SHA256SUMS"
+        get() = "https://huggingface.co/${repository}/resolve/${revision}/SHA256SUMS"
 }
 
 data class WanModelFileState(
@@ -58,6 +59,7 @@ object WanModelInstaller {
             title = "Wan 2.1 T2V 1.3B · Q4",
             fileName = "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
             repository = "off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
+            revision = "e3958d3979bfceee5598f6abe89b1515de8d4bfb",
             sizeBytes = 816_000_000L,
             role = "Modelul principal de generare video"
         ),
@@ -66,6 +68,7 @@ object WanModelInstaller {
             title = "UMT5-XXL · Q4_K_M",
             fileName = "umt5-xxl-encoder-Q4_K_M.gguf",
             repository = "off-grid-ai/Video-Companions-GGUF",
+            revision = "18b5ae5e93799acd6cd20819f898ff60f4b822d1",
             sizeBytes = 3_655_000_000L,
             role = "Encoderul de text necesar promptului"
         ),
@@ -74,6 +77,7 @@ object WanModelInstaller {
             title = "Wan 2.1 VAE",
             fileName = "wan_2.1_vae.safetensors",
             repository = "off-grid-ai/Video-Companions-GGUF",
+            revision = "18b5ae5e93799acd6cd20819f898ff60f4b822d1",
             sizeBytes = 254_000_000L,
             role = "Componenta VAE pentru decodarea cadrelor"
         )
