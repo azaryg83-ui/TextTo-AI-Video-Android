@@ -261,20 +261,18 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
 
 
         vulkanDiagnostic?.let { gpu ->
-            item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Diagnostic GPU Vulkan", style = MaterialTheme.typography.titleMedium)
-                        Text("Dispozitiv: ${gpu.deviceName}")
-                        Text("Vulkan API: ${gpu.apiVersion}")
-                        Text("Vulkan disponibil: ${if (gpu.available) "Da" else "Nu"} · coadă compute: ${if (gpu.computeQueue) "Da" else "Nu"}")
-                        Text("Memorie GPU locală raportată: ${gpu.deviceLocalMemoryMb} MB")
-                        Text("Limită storage buffer: ${gpu.maxStorageBufferMb} MB")
-                        Text("Test coadă GPU: ${gpu.queueExecutionTest}")
-                        Text("Test shader compute: ${gpu.computeShaderTest}")
-                        Text(gpu.diagnostic, style = MaterialTheme.typography.bodySmall)
-                        Text("Aceste teste nu încarcă modelele Wan și nu confirmă inferența AI.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Diagnostic GPU Vulkan", style = MaterialTheme.typography.titleMedium)
+                    Text("Dispozitiv: ${gpu.deviceName}")
+                    Text("Vulkan API: ${gpu.apiVersion}")
+                    Text("Vulkan disponibil: ${if (gpu.available) "Da" else "Nu"} · coadă compute: ${if (gpu.computeQueue) "Da" else "Nu"}")
+                    Text("Memorie GPU locală raportată: ${gpu.deviceLocalMemoryMb} MB")
+                    Text("Limită storage buffer: ${gpu.maxStorageBufferMb} MB")
+                    Text("Test coadă GPU: ${gpu.queueExecutionTest}")
+                    Text("Test shader compute: ${gpu.computeShaderTest}")
+                    Text(gpu.diagnostic, style = MaterialTheme.typography.bodySmall)
+                    Text("Aceste teste nu încarcă modelele Wan și nu confirmă inferența AI.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
