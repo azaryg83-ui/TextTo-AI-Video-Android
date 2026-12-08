@@ -55,7 +55,7 @@ private const val PREFS_NAME = "text_to_video_draft"
 private const val DRAFT_KEY = "source_text"
 private const val IMAGE_URIS_KEY = "image_uris"
 
-private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO }
+private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO, MODELS }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -166,6 +166,12 @@ fun TextToVideoScreen() {
                     icon = { Text("AI", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("AI Video") }
                 )
+                NavigationBarItem(
+                    selected = selectedTab == EditorTab.MODELS,
+                    onClick = { selectedTab = EditorTab.MODELS },
+                    icon = { Text("↓", style = MaterialTheme.typography.titleMedium) },
+                    label = { Text("Modele") }
+                )
             }
         }
     ) { innerPadding ->
@@ -243,6 +249,9 @@ fun TextToVideoScreen() {
                         checkingDevice = false
                     }
                 },
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
+            )
+            EditorTab.MODELS -> AiModelManagerScreen(
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
         }
