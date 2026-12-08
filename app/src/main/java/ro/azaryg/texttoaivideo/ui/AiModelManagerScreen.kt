@@ -62,6 +62,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
     var activeJob by remember { mutableStateOf<Job?>(null) }
     var activeFileId by remember { mutableStateOf<String?>(null) }
+    var verifyingFileId by remember { mutableStateOf<String?>(null) }
     var pageMessage by remember { mutableStateOf("Modelele sunt păstrate în spațiul privat al aplicației.") }
     var showDelete by remember { mutableStateOf<WanModelFileSpec?>(null) }
 
@@ -97,6 +98,23 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             refreshFiles()
         } finally {
             activeFileId = null
+        }
+    }
+
+    fun verifyFile(spec: WanModelFileSpec) {
+        if (activeJob?.isActive == true || verifyingFileId != null) return
+        scope.launch {
+            verifyingFileId = spec.id
+            uiStates = uiStates + (spec.id to ModelUiState("Se verifică SHA-256…"))
+            try {
+                val valid = WanModelInstaller.verify(context, spec)
+                uiStates = uiStates + (spec.id to ModelUiState(if (valid) "Integritate confirmată · SHA-256 valid" else "Fișier corupt sau checksum diferit"))
+                pageMessage = if (valid) "\${spec.title}: verificarea integrității a reușit." else "\${spec.title}: fișierul trebuie reinstalat."
+            } catch (error: Exception) {
+                uiStates = uiStates + (spec.id to ModelUiState("Verificare eșuată: \${error.message.orEmpty()}"))
+            } finally {
+                verifyingFileId = null
+            }
         }
     }
 
@@ -185,6 +203,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     busy = activeJob?.isActive == true,
                     active = activeFileId == spec.id,
                     onDownload = { startDownload(spec) },
+                    onVerify = { verifyFile(spec) },
+                    verifying = verifyingFileId == spec.id,
                     onDelete = { showDelete = spec }
                 )
             }
@@ -231,7 +251,9 @@ private fun ModelFileCard(
     uiState: ModelUiState,
     busy: Boolean,
     active: Boolean,
+    verifying: Boolean,
     onDownload: () -> Unit,
+    onVerify: () -> Unit,
     onDelete: () -> Unit
 ) {
     val installed = fileState?.installed == true
@@ -271,6 +293,9 @@ private fun ModelFileCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onDownload, enabled = !busy && !installed, modifier = Modifier.weight(1f)) {
                     Text(if ((fileState?.partialBytes ?: 0L) > 0L) "Reia" else "Descarcă")
+                }
+                OutlinedButton(onClick = onVerify, enabled = !busy && !verifying && installed, modifier = Modifier.weight(1f)) {
+                    Text(if (verifying) "Verific…" else "Verifică")
                 }
                 OutlinedButton(onClick = onDelete, enabled = !busy && (installed || (fileState?.partialBytes ?: 0L) > 0L)) {
                     Text("Șterge")
