@@ -112,7 +112,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 diagnostic = WanModelPackPreflight.inspect(context)
                 pageMessage = diagnostic?.summary.orEmpty()
             } catch (error: Exception) {
-                pageMessage = "Diagnosticul a eșuat: \${error.message.orEmpty()}"
+                pageMessage = "Diagnosticul a eșuat: ${error.message.orEmpty()}"
             } finally {
                 diagnosticRunning = false
             }
@@ -228,17 +228,17 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Diagnostic dispozitiv", style = MaterialTheme.typography.titleMedium)
                     Text(status.summary, style = MaterialTheme.typography.bodySmall)
-                    Text("RAM disponibil: \${status.availableRamMb} MB / \${status.totalRamMb} MB")
-                    Text("Prag preliminar: \${status.memoryThresholdMb} MB · Low memory: \${if (status.lowMemory) "Da" else "Nu"}")
-                    Text("Heap maxim aplicație: \${status.appMaxHeapMb} MB")
-                    Text("Spațiu intern liber: \${status.storageAvailableMb} MB")
+                    Text("RAM disponibil: ${status.availableRamMb} MB / ${status.totalRamMb} MB")
+                    Text("Prag preliminar: ${status.memoryThresholdMb} MB · Low memory: ${if (status.lowMemory) "Da" else "Nu"}")
+                    Text("Heap maxim aplicație: ${status.appMaxHeapMb} MB")
+                    Text("Spațiu intern liber: ${status.storageAvailableMb} MB")
                     status.components.forEach { component ->
                         val state = when {
                             component.ambiguous -> "mai multe fișiere candidate"
                             component.present -> "prezent"
                             else -> "lipsește"
                         }
-                        Text("\${component.label}: $state", style = MaterialTheme.typography.bodySmall)
+                        Text("${component.label}: $state", style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
                         "Acest diagnostic nu confirmă încărcarea Vulkan sau inferența. Nu autorizează pornirea generării.",
