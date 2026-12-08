@@ -21,6 +21,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Use the same persistent debug identity for every CI APK. If a developer
+    // has no persistent key locally, retain AGP's normal debug signing behavior.
+    val persistentDebugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
+    if (persistentDebugKeystore.exists()) {
+        signingConfigs {
+            create("persistentDebug") {
+                storeFile = persistentDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (persistentDebugKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("persistentDebug")
+            }
+        }
+    }
+
     buildFeatures { compose = true }
     packaging { jniLibs { useLegacyPackaging = true } }
     externalNativeBuild {
@@ -74,4 +96,3 @@ val compileVulkanComputeShader by tasks.registering(Exec::class) {
 tasks.named("preBuild").configure {
     dependsOn(compileVulkanComputeShader)
 }
-
