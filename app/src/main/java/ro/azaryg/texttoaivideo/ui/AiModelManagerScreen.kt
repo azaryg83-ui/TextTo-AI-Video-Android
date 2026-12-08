@@ -203,8 +203,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Pachetul Wan 2.1 · Q4", style = MaterialTheme.typography.titleMedium)
-                Text("Aproximativ 4,725 GB în total. Modelul principal și cele două componente obligatorii sunt descărcate separat, una după alta.")
+                Text("Pachetul Wan 2.1 · Q4 calibrat", style = MaterialTheme.typography.titleMedium)
+                Text("Aproximativ 4,725 GB în total. Folosim checkpoint-ul Q4 calibrat recomandat de proiectul modelului și cele două componente obligatorii. Descărcarea se face numai la cerere, una după alta.")
                 Text(
                     "Licență: Apache 2.0. Fișierele nu sunt incluse în APK și nu se descarcă fără acțiunea ta.",
                     style = MaterialTheme.typography.bodySmall
