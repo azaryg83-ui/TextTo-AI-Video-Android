@@ -71,6 +71,8 @@ object WanVideoGenerator {
             "-W", "256",
             "-H", "256",
             "--diffusion-fa",
+            "--vae-conv-direct",
+            "--vae-tiling",
             "--offload-to-cpu",
             "--video-frames", "9",
             "--flow-shift", "3.0",
@@ -80,7 +82,7 @@ object WanVideoGenerator {
 
         var process: Process? = null
         try {
-            onLog("Pregătesc generarea Wan 1.3B la 256×256, 9 cadre, cu buget Vulkan limitat și încărcare progresivă.")
+            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre, cu offload CPU, Flash Attention și VAE tiling.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
