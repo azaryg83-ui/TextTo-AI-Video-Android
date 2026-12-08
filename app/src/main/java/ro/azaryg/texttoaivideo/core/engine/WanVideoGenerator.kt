@@ -70,8 +70,14 @@ object WanVideoGenerator {
             "--sampling-method", "euler",
             "-W", "256",
             "-H", "256",
+            // Keep large parameter tensors off the GPU where possible.
+            // These flags are supported by the pinned stable-diffusion.cpp CLI.
+            "--offload-to-cpu",
+            "--max-vram", "-1",
+            "--stream-layers",
+            "--mmap",
             "--diffusion-fa",
-            "--vae-conv-direct",
+            "--conv-direct", "on",
             "--vae-tiling",
             "--video-frames", "9",
             "--flow-shift", "3.0",
@@ -81,7 +87,7 @@ object WanVideoGenerator {
 
         var process: Process? = null
         try {
-            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre, cu Flash Attention, VAE direct și VAE tiling.")
+            onLog("Pregătesc Wan 1.3B la 256×256 și 9 cadre. Activ: offload CPU, buget VRAM adaptiv, stream pe straturi, mmap, Flash Attention și VAE tiling. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
