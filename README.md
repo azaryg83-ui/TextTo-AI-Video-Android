@@ -76,6 +76,7 @@ Alpha13 adds a non-invasive CLI capability probe. The Android app parses the bun
 - Downloads one large component at a time and shows progress, percentage, transferred bytes, and transfer speed.
 - Keeps .part files and HTTP ETag metadata so an interrupted download can resume with HTTP Range requests after reopening the app.
 - Retrieves the SHA256SUMS manifest from the corresponding Hugging Face model repository and verifies each completed file before atomically promoting it into the installed filename. A missing or ambiguous checksum entry blocks installation.
+- Pins both model files and their checksum manifests to immutable Hugging Face commit revisions, avoiding silent changes on the repositories' main branches.
 - Provides per-component verification, deletion, partial-download cleanup, free-space preflight with a 512 MiB reserve, and package-wide sequential installation.
 - Adds the Android INTERNET permission and updates the Wan runner to recognize the official Q4 GGUF filenames.
 - The Q4 pack is approximately 4.725 GB decimal. The app does not download anything automatically.
