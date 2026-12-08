@@ -68,10 +68,12 @@ object WanVideoGenerator {
             "-p", prompt.trim(),
             "--cfg-scale", "6.0",
             "--sampling-method", "euler",
-            "-W", "480",
-            "-H", "272",
+            "-W", "256",
+            "-H", "256",
             "--diffusion-fa",
             "--offload-to-cpu",
+            "--max-vram", "1.0",
+            "--stream-layers",
             "--video-frames", "9",
             "--flow-shift", "3.0",
             "-o", output.absolutePath,
@@ -80,7 +82,7 @@ object WanVideoGenerator {
 
         var process: Process? = null
         try {
-            onLog("Pregătesc generarea Wan 1.3B la 480×272, 9 cadre.")
+            onLog("Pregătesc generarea Wan 1.3B la 256×256, 9 cadre, cu buget Vulkan limitat și încărcare progresivă.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
