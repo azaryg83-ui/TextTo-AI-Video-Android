@@ -37,7 +37,10 @@ object WanVideoGenerator {
         }
 
         val modelDir = File(app.filesDir, MODEL_DIRECTORY)
-        val diffusion = findModel(modelDir, listOf("Wan2.1-T2V-1.3B-Q4_K_S.gguf", "Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf", "wan2.1_t2v_1.3b_fp16.safetensors", "wan2.1-t2v-1.3b-q8_0.gguf", "wan2.1_t2v_1.3b_q8_0.gguf"))
+        // The pinned backend documents Wan 2.1 T2V 1.3B as safetensors.
+        // Never feed an unrelated GGUF diffusion checkpoint to this model loader.
+        val diffusion = File(modelDir, "wan2.1_t2v_1.3B_fp16.safetensors")
+            .takeIf { it.isFile && it.length() > 0L }
         val vae = File(modelDir, "wan_2.1_vae.safetensors").takeIf { it.isFile && it.length() > 0L }
         val encoder = findModel(modelDir, listOf("umt5-xxl-encoder-Q4_K_M.gguf", "umt5-xxl-encoder-Q8_0.gguf", "umt5_xxl_fp16.safetensors", "umt5-xxl-encoder-Q5_K_M.gguf"))
         if (diffusion == null || vae == null || encoder == null) {
