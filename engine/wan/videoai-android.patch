@@ -46,7 +46,7 @@ index d14d287..127b818 100644
 +                    runner->free_params_backend_param_tensors(*tensors);
                  }
              }
-@@ -3430,8 +3429,20 @@ public:
+@@ -3430,7 +3429,19 @@ public:
  };
  
  __STATIC_INLINE__ bool support_get_rows(ggml_type wtype) {
