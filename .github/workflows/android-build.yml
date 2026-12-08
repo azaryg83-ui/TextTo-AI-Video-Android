@@ -67,7 +67,13 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           EXPECTED_CERT_SHA256="F3869C4806DAAFABE8A7669286DB61BD3245B8669C87853563FC6CCC7343EE56"
-          APK_CERT_SHA256="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | awk -F': ' '/certificate SHA-256 digest:/ {gsub(":", "", $2); print toupper($2)}')"
+          APKSIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
+          echo "$APKSIGNER_OUTPUT"
+          APK_CERT_SHA256="$(printf '%s\n' "$APKSIGNER_OUTPUT" | grep -iE 'certificate SHA-256 digest:' | tail -n 1 | sed -E 's/.*digest:[[:space:]]*//' | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          if [[ ! "$APK_CERT_SHA256" =~ ^[A-F0-9]{64}$ ]]; then
+            echo "::error::Could not extract a valid SHA-256 certificate fingerprint from apksigner output."
+            exit 1
+          fi
           echo "APK certificate SHA-256: $APK_CERT_SHA256"
           if [[ "$APK_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
             echo "::error::APK signing certificate does not match the installed Alpha23 certificate. Refusing to publish this APK."
