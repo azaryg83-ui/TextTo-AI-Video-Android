@@ -39,6 +39,7 @@ class WanGenerationService : Service() {
             ACTION_STOP -> {
                 generationJob?.cancel(CancellationException("Generation stopped by user"))
                 persist(active = false, status = "Generarea a fost oprită de utilizator.")
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf(startId)
                 return START_NOT_STICKY
@@ -48,13 +49,17 @@ class WanGenerationService : Service() {
         }
 
         if (generationJob?.isActive == true) return START_STICKY
-        val prompt = intent?.getStringExtra(EXTRA_PROMPT).orEmpty().trim()
+        val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val restoredPrompt = if (intent == null) preferences.getString(KEY_PROMPT, "").orEmpty() else ""
+        val prompt = (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt).trim()
         if (prompt.isBlank()) {
-            persist(active = false, status = "Promptul este gol.")
+            persist(active = false, status = "Generarea nu poate fi reluată: promptul nu este disponibil.")
+            preferences.edit().remove(KEY_PROMPT).apply()
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
+        preferences.edit().putString(KEY_PROMPT, prompt).apply()
         persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
         ServiceCompat.startForeground(
             this,
@@ -84,11 +89,13 @@ class WanGenerationService : Service() {
                     success = result.success,
                     output = result.outputFile?.absolutePath.orEmpty()
                 )
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 updateNotification(if (result.success) "Videoclipul AI este gata." else "Generarea s-a încheiat.")
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } catch (cancelled: CancellationException) {
                 persist(active = false, status = "Generarea a fost întreruptă.")
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 throw cancelled
@@ -97,6 +104,7 @@ class WanGenerationService : Service() {
                     active = false,
                     status = "Eroare: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 )
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -184,6 +192,7 @@ class WanGenerationService : Service() {
         const val KEY_LOGS = "logs"
         const val KEY_SUCCESS = "success"
         const val KEY_OUTPUT = "output"
+        const val KEY_PROMPT = "prompt"
         const val KEY_UPDATED_AT = "updated_at"
 
         private const val CHANNEL_ID = "wan_generation"
