@@ -178,9 +178,10 @@ object WanModelInstaller {
             val contentRangeTotal = Regex("/(\\d+)$").find(connection.getHeaderField("Content-Range").orEmpty())
                 ?.groupValues?.getOrNull(1)?.toLongOrNull()
             val responseLength = connection.contentLengthLong
-            val totalBytes = contentRangeTotal ?: if (responseLength > 0L) {
+            val verifiedTotalBytes = contentRangeTotal ?: if (responseLength > 0L) {
                 responseLength + if (append) offset else 0L
-            } else spec.sizeBytes
+            } else 0L
+            val displayTotalBytes = verifiedTotalBytes.takeIf { it > 0L } ?: spec.sizeBytes
 
             var downloaded = if (append) offset else 0L
             val startedAt = System.nanoTime()
@@ -189,7 +190,6 @@ object WanModelInstaller {
                 input.use { stream ->
                     val buffer = ByteArray(BUFFER_SIZE.toInt())
                     var lastReport = startedAt
-                    var lastReportedBytes = downloaded
                     while (true) {
                         coroutineContext.ensureActive()
                         val count = stream.read(buffer)
@@ -200,9 +200,8 @@ object WanModelInstaller {
                         if (now - lastReport >= 350_000_000L) {
                             val elapsed = ((now - startedAt) / 1_000_000_000.0).coerceAtLeast(0.001)
                             val speed = ((downloaded - (if (append) offset else 0L)) / elapsed).toLong()
-                            onProgress(WanModelDownloadProgress(spec.id, downloaded, totalBytes, speed))
+                            onProgress(WanModelDownloadProgress(spec.id, downloaded, displayTotalBytes, speed))
                             lastReport = now
-                            lastReportedBytes = downloaded
                         }
                     }
                     output.fd.sync()
@@ -210,8 +209,8 @@ object WanModelInstaller {
             }
 
             coroutineContext.ensureActive()
-            onProgress(WanModelDownloadProgress(spec.id, downloaded, totalBytes, 0L))
-            if (downloaded <= 0L || (totalBytes > 0L && downloaded != totalBytes)) {
+            onProgress(WanModelDownloadProgress(spec.id, downloaded, displayTotalBytes, 0L))
+            if (downloaded <= 0L || (verifiedTotalBytes > 0L && downloaded != verifiedTotalBytes)) {
                 error("Descărcarea s-a încheiat incomplet (${downloaded} / ${totalBytes} bytes). Fișierul parțial a fost păstrat pentru reluare.")
             }
 
