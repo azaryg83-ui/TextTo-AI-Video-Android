@@ -9,7 +9,7 @@ class WanModelInstallerCatalogTest {
     fun catalogContainsExactlyTheThreeWan21T2vComponents() {
         assertEquals(
             setOf(
-                "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
+                "Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf",
                 "umt5-xxl-encoder-Q4_K_M.gguf",
                 "wan_2.1_vae.safetensors"
             ),
