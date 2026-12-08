@@ -1,0 +1,79 @@
+name: Alpha24 signed with original Alpha23 identity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpha24-original-signing-recovery-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Alpha24 source
+        uses: actions/checkout@v4
+        with:
+          ref: alpha24-foreground-service-dev
+          path: source
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore default-branch signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: text-to-ai-video-debug-keystore-v1
+
+      - name: Verify recovered signing key
+        run: |
+          test -s ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
+
+      - name: Install Android NDK and native build dependencies
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "ndk;27.1.12297006"
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev glslang-tools glslc spirv-headers
+
+      - name: Build pinned Wan 2.1 Vulkan engine
+        working-directory: source
+        env:
+          VIDEOAI_BUILD_JOBS: "2"
+        run: bash scripts/build-wan-android.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        working-directory: source
+        run: gradle testDebugUnitTest
+
+      - name: Assemble Alpha24 APK
+        working-directory: source
+        run: gradle assembleDebug
+
+      - name: Verify APK certificate
+        working-directory: source
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload recovered-signature Alpha24 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: text-to-ai-video-alpha24-original-signed
+          path: source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
