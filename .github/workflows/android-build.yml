@@ -46,20 +46,33 @@ jobs:
           path: ~/.android/debug.keystore
           key: text-to-ai-video-debug-keystore-v1
       - name: Verify persistent Android signing identity
+        shell: bash
         run: |
-          test -s ~/.android/debug.keystore
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
+          set -euo pipefail
+          test -s "$HOME/.android/debug.keystore"
+          EXPECTED_CERT_SHA256="F3869C4806DAAFABE8A7669286DB61BD3245B8669C87853563FC6CCC7343EE56"
+          KEYSTORE_CERT_SHA256="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F'SHA256: ' '/SHA256:/ {gsub(":", "", $2); print toupper($2)}')"
+          echo "Persistent keystore SHA-256: $KEYSTORE_CERT_SHA256"
+          test "$KEYSTORE_CERT_SHA256" = "$EXPECTED_CERT_SHA256"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Assemble debug APK
         run: gradle assembleDebug
-      - name: Verify APK signing certificate
+      - name: Verify APK signing certificate matches Alpha23
+        shell: bash
         run: |
+          set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          EXPECTED_CERT_SHA256="F3869C4806DAAFABE8A7669286DB61BD3245B8669C87853563FC6CCC7343EE56"
+          APK_CERT_SHA256="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | awk -F': ' '/certificate SHA-256 digest:/ {gsub(":", "", $2); print toupper($2)}')"
+          echo "APK certificate SHA-256: $APK_CERT_SHA256"
+          if [[ "$APK_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
+            echo "::error::APK signing certificate does not match the installed Alpha23 certificate. Refusing to publish this APK."
+            exit 1
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
