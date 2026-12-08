@@ -86,15 +86,15 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 }
             }
             uiStates = uiStates + (spec.id to ModelUiState("Instalat și verificat SHA-256"))
-            pageMessage = "\${spec.title} a fost instalat cu succes."
+            pageMessage = "${spec.title} a fost instalat cu succes."
             refreshFiles()
         } catch (cancelled: CancellationException) {
             uiStates = uiStates + (spec.id to ModelUiState("Întrerupt — poți relua descărcarea"))
             pageMessage = "Descărcarea a fost întreruptă. Datele parțiale au fost păstrate."
             throw cancelled
         } catch (error: Exception) {
-            uiStates = uiStates + (spec.id to ModelUiState("Eroare: \${error.message.orEmpty()}"))
-            pageMessage = "Nu s-a putut instala \${spec.title}."
+            uiStates = uiStates + (spec.id to ModelUiState("Eroare: ${error.message.orEmpty()}"))
+            pageMessage = "Nu s-a putut instala ${spec.title}."
             refreshFiles()
         } finally {
             activeFileId = null
@@ -109,9 +109,9 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             try {
                 val valid = WanModelInstaller.verify(context, spec)
                 uiStates = uiStates + (spec.id to ModelUiState(if (valid) "Integritate confirmată · SHA-256 valid" else "Fișier corupt sau checksum diferit"))
-                pageMessage = if (valid) "\${spec.title}: verificarea integrității a reușit." else "\${spec.title}: fișierul trebuie reinstalat."
+                pageMessage = if (valid) "${spec.title}: verificarea integrității a reușit." else "${spec.title}: fișierul trebuie reinstalat."
             } catch (error: Exception) {
-                uiStates = uiStates + (spec.id to ModelUiState("Verificare eșuată: \${error.message.orEmpty()}"))
+                uiStates = uiStates + (spec.id to ModelUiState("Verificare eșuată: ${error.message.orEmpty()}"))
             } finally {
                 verifyingFileId = null
             }
@@ -132,7 +132,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
         val required = missing.sumOf { it.sizeBytes } + 512L * 1024L * 1024L
         val available = WanModelInstaller.availableStorageBytes(context)
         if (available < required) {
-            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ \${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
+            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ ${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
             return
         }
         activeJob = scope.launch {
@@ -173,7 +173,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     "Licență: Apache 2.0. Fișierele nu sunt incluse în APK și nu se descarcă fără acțiunea ta.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Text("Spațiu liber: \${formatBytes(WanModelInstaller.availableStorageBytes(context))}", style = MaterialTheme.typography.labelLarge)
+                Text("Spațiu liber: ${formatBytes(WanModelInstaller.availableStorageBytes(context))}", style = MaterialTheme.typography.labelLarge)
                 Button(
                     onClick = { startDownload() },
                     enabled = activeJob?.isActive != true && files.any { !it.installed },
@@ -227,13 +227,13 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { showDelete = null },
             title = { Text("Ștergi componenta?") },
-            text = { Text("Se vor șterge fișierul instalat și orice descărcare parțială pentru \${spec.title}.") },
+            text = { Text("Se vor șterge fișierul instalat și orice descărcare parțială pentru ${spec.title}.") },
             confirmButton = {
                 TextButton(onClick = {
                     WanModelInstaller.delete(context, spec)
                     uiStates = uiStates + (spec.id to ModelUiState("Șters"))
                     refreshFiles()
-                    pageMessage = "\${spec.title} a fost eliminat."
+                    pageMessage = "${spec.title} a fost eliminat."
                     showDelete = null
                 }) { Text("Șterge") }
             },
@@ -267,8 +267,8 @@ private fun ModelFileCard(
             }
             Text(
                 when {
-                    installed -> "Prezent local · \${formatBytes(fileState?.installedBytes ?: 0L)}"
-                    (fileState?.partialBytes ?: 0L) > 0L -> "Parțial · \${formatBytes(fileState?.partialBytes ?: 0L)} disponibili pentru reluare"
+                    installed -> "Prezent local · ${formatBytes(fileState?.installedBytes ?: 0L)}"
+                    (fileState?.partialBytes ?: 0L) > 0L -> "Parțial · ${formatBytes(fileState?.partialBytes ?: 0L)} disponibili pentru reluare"
                     else -> "Nu este instalat"
                 },
                 style = MaterialTheme.typography.bodySmall
@@ -281,13 +281,13 @@ private fun ModelFileCard(
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "\${formatBytes(uiState.downloadedBytes)} / \${formatBytes(uiState.totalBytes)}",
+                        "${formatBytes(uiState.downloadedBytes)} / ${formatBytes(uiState.totalBytes)}",
                         style = MaterialTheme.typography.labelSmall
                     )
-                    Text("\${(uiState.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    Text("${(uiState.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
                 }
                 if (uiState.speedBytesPerSecond > 0L) {
-                    Text("\${formatBytes(uiState.speedBytesPerSecond)}/s", style = MaterialTheme.typography.labelSmall)
+                    Text("${formatBytes(uiState.speedBytesPerSecond)}/s", style = MaterialTheme.typography.labelSmall)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
