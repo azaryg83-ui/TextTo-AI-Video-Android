@@ -46,6 +46,7 @@ import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbe
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbeResult
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
+import ro.azaryg.texttoaivideo.core.engine.WanVideoGenerator
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
 import ro.azaryg.texttoaivideo.core.scene.SceneSegmenter
@@ -537,6 +538,9 @@ private fun AiVideoReadinessContent(
     var modelPackStatus by remember { mutableStateOf<WanModelPackStatus?>(null) }
     var runningNativeProbe by remember { mutableStateOf(false) }
     var nativeProbeResult by remember { mutableStateOf<NativeMemoryProbeResult?>(null) }
+    var generationPrompt by remember { mutableStateOf("") }
+    var generatingVideo by remember { mutableStateOf(false) }
+    var generationStatus by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = modifier.padding(16.dp),
@@ -550,6 +554,45 @@ private fun AiVideoReadinessContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Generare video Wan", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Introdu promptul. Generatorul folosește modelul Wan 2.1 T2V 1.3B instalat local și produce un fișier AVI. Nu descarcă modele automat.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = generationPrompt,
+                        onValueChange = { generationPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Descrie videoclipul") },
+                        placeholder = { Text("Ex.: Un lup aleargă printr-o pădure înzăpezită, cinematic…") },
+                        minLines = 3,
+                        maxLines = 5,
+                        enabled = !generatingVideo
+                    )
+                    Button(
+                        onClick = {
+                            if (!generatingVideo && generationPrompt.isNotBlank()) {
+                                generatingVideo = true
+                                generationStatus = "Se pregătește motorul și se verifică modelele locale…"
+                                scope.launch {
+                                    val result = WanVideoGenerator.generate(context, generationPrompt)
+                                    generationStatus = result.message
+                                    generatingVideo = false
+                                }
+                            }
+                        },
+                        enabled = !generatingVideo && generationPrompt.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (generatingVideo) "Se generează…" else "Generează videoclip AI")
+                    }
+                    generationStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
             }
         }
         item {
