@@ -57,3 +57,5 @@ First real-device validation for the Media tab must check:
 ## Quality rule
 
 A feature is complete only after implementation, automated tests where applicable, and a real Redmi Note 14 Pro test. A UI control must not imply a feature that is not implemented.
+
+Alpha13 adds a non-invasive CLI capability probe. The Android app parses the bundled engine's `--help` output to report whether the pinned executable advertises `--max-vram`, `--stream-layers`, memory mapping switches, and backend/params-backend selection. Unit tests cover positive, negative, and `--no-mmap` detection. This is capability discovery only: it does not prove that the selected backend can successfully offload Wan weights on a Mali GPU, and it does not enable model loading or inference. The experimental `engine/wan/videoai-android.patch` remains unapplied because its graph-memory and tensor-release changes require isolated native correctness tests before use.
