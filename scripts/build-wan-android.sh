@@ -21,7 +21,11 @@ git -C "$SOURCE" submodule update --init --recursive
 ACTUAL="$(git -C "$SOURCE" rev-parse HEAD)"
 test "$ACTUAL" = "$PIN" || { echo "Unexpected stable-diffusion.cpp commit: $ACTUAL" >&2; exit 1; }
 
-# Build the pinned upstream revision unchanged first; Android-specific patch is deferred until the base build passes.
+# Apply the Android memory-safety patch now that the pinned upstream baseline builds.
+# It enables segmented graph execution on CPU-backed parameter paths and extends
+# quantized row-gather support required by the mobile Q4 model.
+git -C "$SOURCE" apply --check "$PATCH"
+git -C "$SOURCE" apply "$PATCH"
 
 VULKAN_HEADERS="$WORK/Vulkan-Headers"
 if [ ! -d "$VULKAN_HEADERS/.git" ]; then
