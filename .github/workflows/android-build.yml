@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-build
-  cancel-in-progress: false
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
