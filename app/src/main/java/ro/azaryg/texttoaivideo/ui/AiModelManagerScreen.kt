@@ -1,0 +1,288 @@
+package ro.azaryg.texttoaivideo.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ro.azaryg.texttoaivideo.core.engine.WanModelDownloadProgress
+import ro.azaryg.texttoaivideo.core.engine.WanModelFileSpec
+import ro.azaryg.texttoaivideo.core.engine.WanModelInstaller
+import ro.azaryg.texttoaivideo.core.engine.WanModelFileState
+import java.util.Locale
+
+private data class ModelUiState(
+    val status: String,
+    val progress: Float = 0f,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSecond: Long = 0L
+)
+
+@Composable
+fun AiModelManagerScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var files by remember { mutableStateOf(WanModelInstaller.inspect(context)) }
+    var uiStates by remember {
+        mutableStateOf(
+            WanModelInstaller.catalog.associate { it.id to ModelUiState("Neverificat") }
+        )
+    }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var activeFileId by remember { mutableStateOf<String?>(null) }
+    var pageMessage by remember { mutableStateOf("Modelele sunt păstrate în spațiul privat al aplicației.") }
+    var showDelete by remember { mutableStateOf<WanModelFileSpec?>(null) }
+
+    fun refreshFiles() {
+        files = WanModelInstaller.inspect(context)
+    }
+
+    suspend fun downloadFile(spec: WanModelFileSpec) {
+        activeFileId = spec.id
+        uiStates = uiStates + (spec.id to ModelUiState("Se pregătește verificarea checksum-ului…"))
+        try {
+            val installed = WanModelInstaller.download(context, spec) { progress: WanModelDownloadProgress ->
+                withContext(Dispatchers.Main.immediate) {
+                    uiStates = uiStates + (spec.id to ModelUiState(
+                        status = "Se descarcă",
+                        progress = progress.fraction,
+                        downloadedBytes = progress.downloadedBytes,
+                        totalBytes = progress.totalBytes,
+                        speedBytesPerSecond = progress.bytesPerSecond
+                    ))
+                }
+            }
+            uiStates = uiStates + (spec.id to ModelUiState("Instalat și verificat SHA-256"))
+            pageMessage = "\${spec.title} a fost instalat cu succes."
+            refreshFiles()
+        } catch (cancelled: CancellationException) {
+            uiStates = uiStates + (spec.id to ModelUiState("Întrerupt — poți relua descărcarea"))
+            pageMessage = "Descărcarea a fost întreruptă. Datele parțiale au fost păstrate."
+            throw cancelled
+        } catch (error: Exception) {
+            uiStates = uiStates + (spec.id to ModelUiState("Eroare: \${error.message.orEmpty()}"))
+            pageMessage = "Nu s-a putut instala \${spec.title}."
+            refreshFiles()
+        } finally {
+            activeFileId = null
+        }
+    }
+
+    fun startDownload(spec: WanModelFileSpec? = null) {
+        if (activeJob?.isActive == true) return
+        val missing = if (spec == null) {
+            files.filterNot { it.installed }.map { it.spec }
+        } else {
+            listOf(spec)
+        }
+        if (missing.isEmpty()) {
+            pageMessage = "Toate componentele sunt deja prezente. Folosește Verifică pentru controlul integrității."
+            return
+        }
+        val required = missing.sumOf { it.sizeBytes } + 512L * 1024L * 1024L
+        val available = WanModelInstaller.availableStorageBytes(context)
+        if (available < required) {
+            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ \${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
+            return
+        }
+        activeJob = scope.launch {
+            for (file in missing) {
+                downloadFile(file)
+            }
+            refreshFiles()
+            activeJob = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshFiles()
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Manager modele AI", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Wan 2.1 T2V 1.3B · instalare locală, descărcări reluabile și verificare SHA-256",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Pachetul Wan 2.1 · Q4", style = MaterialTheme.typography.titleMedium)
+                Text("Aproximativ 4,725 GB în total. Modelul principal și cele două componente obligatorii sunt descărcate separat, una după alta.")
+                Text(
+                    "Licență: Apache 2.0. Fișierele nu sunt incluse în APK și nu se descarcă fără acțiunea ta.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text("Spațiu liber: \${formatBytes(WanModelInstaller.availableStorageBytes(context))}", style = MaterialTheme.typography.labelLarge)
+                Button(
+                    onClick = { startDownload() },
+                    enabled = activeJob?.isActive != true && files.any { !it.installed },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (activeJob?.isActive == true) "Descărcare în curs…" else "Descarcă / reia pachetul complet")
+                }
+                OutlinedButton(
+                    onClick = { refreshFiles(); pageMessage = "Lista fișierelor a fost actualizată." },
+                    enabled = activeJob?.isActive != true,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reîmprospătează starea") }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(WanModelInstaller.catalog, key = { it.id }) { spec ->
+                val fileState = files.firstOrNull { it.spec.id == spec.id }
+                val state = uiStates[spec.id] ?: ModelUiState("Neverificat")
+                ModelFileCard(
+                    spec = spec,
+                    fileState = fileState,
+                    uiState = state,
+                    busy = activeJob?.isActive == true,
+                    active = activeFileId == spec.id,
+                    onDownload = { startDownload(spec) },
+                    onDelete = { showDelete = spec }
+                )
+            }
+        }
+
+        Text(
+            pageMessage,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (activeJob?.isActive == true) {
+            OutlinedButton(
+                onClick = { activeJob?.cancel(); activeJob = null },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Oprește descărcarea") }
+        }
+    }
+
+    showDelete?.let { spec ->
+        AlertDialog(
+            onDismissRequest = { showDelete = null },
+            title = { Text("Ștergi componenta?") },
+            text = { Text("Se vor șterge fișierul instalat și orice descărcare parțială pentru \${spec.title}.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    WanModelInstaller.delete(context, spec)
+                    uiStates = uiStates + (spec.id to ModelUiState("Șters"))
+                    refreshFiles()
+                    pageMessage = "\${spec.title} a fost eliminat."
+                    showDelete = null
+                }) { Text("Șterge") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDelete = null }) { Text("Anulează") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ModelFileCard(
+    spec: WanModelFileSpec,
+    fileState: WanModelFileState?,
+    uiState: ModelUiState,
+    busy: Boolean,
+    active: Boolean,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val installed = fileState?.installed == true
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(spec.title, style = MaterialTheme.typography.titleMedium)
+            Text(spec.role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Dimensiune", style = MaterialTheme.typography.labelMedium)
+                Text(formatBytes(spec.sizeBytes), style = MaterialTheme.typography.labelMedium)
+            }
+            Text(
+                when {
+                    installed -> "Prezent local · \${formatBytes(fileState?.installedBytes ?: 0L)}"
+                    (fileState?.partialBytes ?: 0L) > 0L -> "Parțial · \${formatBytes(fileState?.partialBytes ?: 0L)} disponibili pentru reluare"
+                    else -> "Nu este instalat"
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(uiState.status, style = MaterialTheme.typography.bodySmall)
+            if (active || uiState.progress > 0f) {
+                LinearProgressIndicator(
+                    progress = { uiState.progress },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        "\${formatBytes(uiState.downloadedBytes)} / \${formatBytes(uiState.totalBytes)}",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Text("\${(uiState.progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                }
+                if (uiState.speedBytesPerSecond > 0L) {
+                    Text("\${formatBytes(uiState.speedBytesPerSecond)}/s", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onDownload, enabled = !busy && !installed, modifier = Modifier.weight(1f)) {
+                    Text(if ((fileState?.partialBytes ?: 0L) > 0L) "Reia" else "Descarcă")
+                }
+                OutlinedButton(onClick = onDelete, enabled = !busy && (installed || (fileState?.partialBytes ?: 0L) > 0L)) {
+                    Text("Șterge")
+                }
+            }
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val gb = bytes / 1_000_000_000.0
+    return if (gb >= 1.0) String.format(Locale.ROOT, "%.2f GB", gb)
+    else String.format(Locale.ROOT, "%.0f MB", bytes / 1_000_000.0)
+}
