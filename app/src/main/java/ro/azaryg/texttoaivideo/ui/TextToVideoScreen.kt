@@ -796,13 +796,13 @@ private fun AiVideoReadinessContent(
                     Text("Pachet candidat: aproximativ 4,73 GB. Modelul nu este inclus în APK și nu se descarcă automat.")
                     if (profile != null) {
                         Text(
-                            "Preflight: descărcarea și inferența rămân dezactivate până la implementarea încărcării progresive și a unui buget de memorie nativă verificat. Heap JVM: ${profile.appMaxHeapMb} MB; RAM disponibilă la ultima verificare: ${profile.availableRamMb} MB.",
+                            "Profilul telefonului: heap JVM ${profile.appMaxHeapMb} MB; RAM disponibilă la ultima verificare ${profile.availableRamMb} MB. Generarea folosește offload CPU, încărcare pe straturi și memory mapping pentru a reduce presiunea pe GPU/RAM. Reușita inferenței trebuie confirmată prin primul videoclip real.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     Text(
-                        "Nu lansăm inferența doar pe baza testului --help sau a memoriei GPU raportate. Urmează integrarea alocării native controlate, încărcarea pe segmente și testul de memorie pe dispozitiv.",
+                        "Pachetul de modele se descarcă separat din fila Modele. După instalare, butonul Generează videoclip AI pornește testul real. Rezultatul curent al motorului este AVI; compatibilitatea și consumul de memorie se confirmă pe telefon.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
