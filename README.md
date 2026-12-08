@@ -59,3 +59,12 @@ First real-device validation for the Media tab must check:
 A feature is complete only after implementation, automated tests where applicable, and a real Redmi Note 14 Pro test. A UI control must not imply a feature that is not implemented.
 
 Alpha13 adds a non-invasive CLI capability probe. The Android app parses the bundled engine's `--help` output to report whether the pinned executable advertises `--max-vram`, `--stream-layers`, memory mapping switches, and backend/params-backend selection. Unit tests cover positive, negative, and `--no-mmap` detection. This is capability discovery only: it does not prove that the selected backend can successfully offload Wan weights on a Mali GPU, and it does not enable model loading or inference. The experimental `engine/wan/videoai-android.patch` remains unapplied because its graph-memory and tensor-release changes require isolated native correctness tests before use.
+
+
+## Alpha15 — Wan generation integration
+
+- Adds a prompt-to-video screen wired to the bundled `sd-cli` in `vid_gen` mode.
+- Uses the locally installed Wan 2.1 T2V 1.3B diffusion weights, Wan VAE, and UMT5-XXL encoder from the app-private model directory.
+- Starts a bounded generation process (45-minute timeout), captures diagnostics, and only reports success when a non-empty AVI output is produced.
+- Uses a conservative 480×272, 9-frame first-generation profile.
+- No model files are bundled or downloaded automatically. Until all three compatible model components are installed, the generation action reports exactly which components are missing. Actual inference on the Redmi Mali-G57 remains unverified.
