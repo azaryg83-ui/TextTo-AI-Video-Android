@@ -1,0 +1,194 @@
+package ro.azaryg.texttoaivideo.core.engine
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps Wan inference alive when the activity is backgrounded or the screen turns off.
+ * Progress is persisted so the UI can reconnect after activity recreation.
+ */
+class WanGenerationService : Service() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var generationJob: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                generationJob?.cancel(CancellationException("Generation stopped by user"))
+                persist(active = false, status = "Generarea a fost oprită de utilizator.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> Unit
+            else -> return START_NOT_STICKY
+        }
+
+        if (generationJob?.isActive == true) return START_STICKY
+        val prompt = intent?.getStringExtra(EXTRA_PROMPT).orEmpty().trim()
+        if (prompt.isBlank()) {
+            persist(active = false, status = "Promptul este gol.")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            buildNotification("Se pregătește motorul Wan…"),
+            if (Build.VERSION.SDK_INT >= 35) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            }
+        )
+
+        generationJob = serviceScope.launch {
+            try {
+                val result = WanVideoGenerator.generate(applicationContext, prompt) { line ->
+                    val current = readLogs().toMutableList()
+                    line.lineSequence().filter { it.isNotBlank() }.forEach { current.add(it) }
+                    val compact = current.takeLast(MAX_LOG_LINES)
+                    persist(active = true, status = compact.lastOrNull() ?: "Generare în curs…", logs = compact)
+                    updateNotification(compact.lastOrNull() ?: "Generare Wan în curs…")
+                }
+                val finalStatus = result.message
+                persist(
+                    active = false,
+                    status = finalStatus,
+                    logs = readLogs(),
+                    success = result.success,
+                    output = result.outputFile?.absolutePath.orEmpty()
+                )
+                updateNotification(if (result.success) "Videoclipul AI este gata." else "Generarea s-a încheiat.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            } catch (cancelled: CancellationException) {
+                persist(active = false, status = "Generarea a fost întreruptă.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                throw cancelled
+            } catch (error: Throwable) {
+                persist(
+                    active = false,
+                    status = "Eroare: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                )
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        generationJob?.cancel()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private fun persist(
+        active: Boolean,
+        status: String,
+        logs: List<String> = readLogs(),
+        success: Boolean = false,
+        output: String = ""
+    ) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_ACTIVE, active)
+            .putString(KEY_STATUS, status)
+            .putString(KEY_LOGS, logs.takeLast(MAX_LOG_LINES).joinToString("\n"))
+            .putBoolean(KEY_SUCCESS, success)
+            .putString(KEY_OUTPUT, output)
+            .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun readLogs(): List<String> =
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_LOGS, "")
+            .orEmpty()
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .toList()
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Generare video AI",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Progresul generării locale Wan 2.1"
+                setShowBadge(false)
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(message: String): Notification {
+        val stopIntent = Intent(this, WanGenerationService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            STOP_REQUEST_CODE,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("Text to AI Video · Wan 2.1")
+            .setContentText(message.take(180))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message.take(500)))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .addAction(android.R.drawable.ic_media_pause, "Oprește", stopPendingIntent)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message))
+    }
+
+    companion object {
+        const val ACTION_START = "ro.azaryg.texttoaivideo.action.START_WAN_GENERATION"
+        const val ACTION_STOP = "ro.azaryg.texttoaivideo.action.STOP_WAN_GENERATION"
+        const val EXTRA_PROMPT = "generation_prompt"
+        const val PREFS_NAME = "wan_generation_state"
+        const val KEY_ACTIVE = "active"
+        const val KEY_STATUS = "status"
+        const val KEY_LOGS = "logs"
+        const val KEY_SUCCESS = "success"
+        const val KEY_OUTPUT = "output"
+        const val KEY_UPDATED_AT = "updated_at"
+
+        private const val CHANNEL_ID = "wan_generation"
+        private const val NOTIFICATION_ID = 2401
+        private const val STOP_REQUEST_CODE = 2402
+        private const val MAX_LOG_LINES = 40
+    }
+}
