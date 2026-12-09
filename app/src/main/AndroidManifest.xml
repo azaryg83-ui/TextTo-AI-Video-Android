@@ -20,6 +20,7 @@
             android:foregroundServiceType="dataSync" />
         <service
             android:name=".core.engine.ProjectProcessingService"
+            android:process=":project_processing"
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
