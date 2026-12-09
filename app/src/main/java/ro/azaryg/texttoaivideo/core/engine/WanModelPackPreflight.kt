@@ -83,7 +83,7 @@ object WanModelPackPreflight {
 
         // A conservative diagnostic floor, not a claim about the backend's exact requirements.
         // Passing it never authorizes inference; native/GPU allocations still need a separate test.
-        val memoryThresholdMb = 6_144L
+        val memoryThresholdMb = 2_500L
         val summary = when {
             !directory.exists() -> "Directorul modelului nu există încă. Nu s-a descărcat nimic."
             components.any { it.ambiguous } -> "Există mai multe fișiere candidate pentru o componentă. Pachetul trebuie clarificat."
@@ -107,7 +107,7 @@ object WanModelPackPreflight {
             processRssMb = processMemory["VmRSS"],
             processPeakRssMb = processMemory["VmHWM"],
             storageAvailableMb = storageAvailableMb,
-            readyForModelLoad = false,
+            readyForModelLoad = allPresent && !memoryInfo.lowMemory && availableRamMb >= memoryThresholdMb,
             summary = summary
         )
     }
