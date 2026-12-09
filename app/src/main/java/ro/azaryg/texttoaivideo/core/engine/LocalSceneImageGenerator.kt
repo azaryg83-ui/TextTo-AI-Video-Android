@@ -16,7 +16,7 @@ data class SceneImageProgress(val completed: Int, val total: Int, val sceneText:
 
 /** Real on-device Stable Diffusion generation. No network calls are made during inference. */
 object LocalSceneImageGenerator {
-    private const val ITERATIONS = 12
+    private const val ITERATIONS = 8
 
     suspend fun generateAll(
         context: Context,
@@ -45,7 +45,7 @@ object LocalSceneImageGenerator {
             File(modelDirectory, "bpe_simple_vocab_16e6.txt").isFile) {
             "Modelul Stable Diffusion este incomplet: lipsesc fișierele .bin sau vocabularul BPE."
         }
-        onProgress(SceneImageProgress(0, scenes.size, "Se inițializează motorul MediaPipe în procesul aplicației…"))
+        onProgress(SceneImageProgress(0, scenes.size, "Se încarcă modelul Stable Diffusion în motorul MediaPipe. Prima inițializare poate dura câteva minute…"))
         val options = ImageGenerator.ImageGeneratorOptions.builder()
             .setImageGeneratorModelDirectory(modelDirectory.absolutePath)
             .build()
