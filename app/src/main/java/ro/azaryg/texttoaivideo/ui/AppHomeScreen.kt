@@ -23,6 +23,7 @@ import java.util.UUID
 private enum class Page { HOME, NEW_PROJECT, TEXT, AUDIO, DETAILS, STYLE, REVIEW, SAVED, SETTINGS, MODELS, VIDEO, PERFORMANCE, STORAGE, AUDIO_SETTINGS, SUBTITLES, APPEARANCE, ABOUT, EDITOR }
 private data class SettingItem(val page: Page, val title: String, val description: String, val symbol: String)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppHomeScreen() {
     val context = LocalContext.current
