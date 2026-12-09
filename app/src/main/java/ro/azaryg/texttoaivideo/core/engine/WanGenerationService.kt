@@ -90,8 +90,10 @@ class WanGenerationService : Service() {
         }
 
         preferences.edit().putString(KEY_PROMPT, prompt).putString(KEY_PROMPTS, prompts.joinToString("\n")).apply()
-        persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
-        persist(active = true, status = "Serviciul Wan pornește…", logs = emptyList())
+        // Start each run with a clean result; never show an old error as the new run.
+        preferences.edit().putBoolean(KEY_SUCCESS, false).putString(KEY_OUTPUT, "").putString(KEY_LOGS, "").apply()
+        persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList(), success = false, output = "")
+        persist(active = true, status = "Serviciul Wan pornește…", logs = emptyList(), success = false, output = "")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, buildNotification("Se pregătește motorul Wan…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
