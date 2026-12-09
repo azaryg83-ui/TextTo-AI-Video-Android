@@ -94,7 +94,7 @@ fun AppHomeScreen() {
                     else -> page.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
                 }) },
                 navigationIcon = {
-                    if (page != Page.HOME) TextButton(onClick = {
+                    if (page != Page.HOME && page != Page.EDITOR) TextButton(onClick = {
                         page = when (page) {
                             Page.MODELS, Page.VIDEO, Page.PERFORMANCE, Page.STORAGE, Page.AUDIO_SETTINGS, Page.SUBTITLES, Page.APPEARANCE, Page.ABOUT -> Page.SETTINGS
                             Page.SETTINGS, Page.SAVED, Page.NEW_PROJECT, Page.EDITOR -> Page.HOME
@@ -269,7 +269,7 @@ fun AppHomeScreen() {
                     Text("Aplicație Android pentru proiecte video și generare AI locală.")
                     Text("Pachet: ro.azaryg.texttoaivideo", style = MaterialTheme.typography.bodySmall)
                 }
-                Page.EDITOR -> TextToVideoScreen()
+                Page.EDITOR -> TextToVideoScreen(onExitEditor = { page = Page.HOME })
             }
         }
     }
