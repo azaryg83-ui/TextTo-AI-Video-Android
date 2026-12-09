@@ -1,5 +1,6 @@
 package ro.azaryg.texttoaivideo.core.engine
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -25,6 +26,16 @@ object LocalSceneImageGenerator {
         require(scenes.isNotEmpty()) { "Nu există scene pentru care să generez imagini." }
         check(ImageModelInstaller.isInstalled(context)) {
             "Modelul Stable Diffusion 1.5 nu este instalat. Deschide Managerul modelelor și instalează-l."
+        }
+
+        // MediaPipe's native image generator can allocate several GB outside the Java heap.
+        // Refuse to initialize when Android reports memory pressure instead of risking an app crash.
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+        val availableMb = memoryInfo.availMem / (1024L * 1024L)
+        val totalMb = memoryInfo.totalMem / (1024L * 1024L)
+        check(!memoryInfo.lowMemory && totalMb >= 6_000L && availableMb >= 2_500L) {
+            "Memorie insuficientă pentru Stable Diffusion. RAM total: ${totalMb} MB; disponibil: ${availableMb} MB. Închide aplicațiile din fundal și încearcă din nou."
         }
 
         val options = ImageGenerator.ImageGeneratorOptions.builder()
