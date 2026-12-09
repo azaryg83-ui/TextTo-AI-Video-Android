@@ -30,6 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +71,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
     var activeJob by remember { mutableStateOf<Job?>(null) }
     var activeFileId by remember { mutableStateOf<String?>(null) }
+    var serviceActive by remember { mutableStateOf(false) }
     var verifyingFileId by remember { mutableStateOf<String?>(null) }
     var diagnostic by remember { mutableStateOf<WanModelPackStatus?>(null) }
     var vulkanDiagnostic by remember { mutableStateOf<NativeVulkanInfo?>(null) }
@@ -115,7 +119,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
 
     fun runDiagnostic() {
-        if (diagnosticRunning || activeJob?.isActive == true || verifyingFileId != null) return
+        if (diagnosticRunning || serviceActive || activeJob?.isActive == true || verifyingFileId != null) return
         scope.launch {
             diagnosticRunning = true
             pageMessage = "Se verifică fișierele și memoria disponibilă…"
@@ -149,71 +153,78 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
 
     fun startDownload(spec: WanModelFileSpec? = null) {
-        if (activeJob?.isActive == true || verifyingFileId != null) return
-        val missing = if (spec == null) {
-            files.filterNot { it.installed }.map { it.spec }
-        } else {
-            listOf(spec)
-        }
+        if (serviceActive || verifyingFileId != null) return
+        val missing = if (spec == null) files.filterNot { it.installed }.map { it.spec } else listOf(spec)
         if (missing.isEmpty()) {
             pageMessage = "Toate componentele sunt deja prezente. Folosește Verifică pentru controlul integrității."
             return
         }
-        val required = missing.sumOf { spec ->
-            val partial = files.firstOrNull { it.spec.id == spec.id }?.partialBytes ?: 0L
-            (spec.sizeBytes - partial).coerceAtLeast(0L)
+        val required = missing.sumOf { model ->
+            val partial = files.firstOrNull { it.spec.id == model.id }?.partialBytes ?: 0L
+            (model.sizeBytes - partial).coerceAtLeast(0L)
         } + 512L * 1024L * 1024L
-        val available = WanModelInstaller.availableStorageBytes(context)
-        if (available < required) {
-            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ ${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
+        if (WanModelInstaller.availableStorageBytes(context) < required) {
+            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ \${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
             return
         }
-        activeJob = scope.launch {
-            try {
-                for (file in missing) downloadFile(file)
-                refreshFiles()
-                pageMessage = "Pachetul selectat a fost instalat și verificat."
-            } catch (cancelled: CancellationException) {
-                pageMessage = "Descărcarea a fost oprită. Fișierul parțial poate fi reluat."
-                throw cancelled
-            } catch (error: Exception) {
-                pageMessage = "Instalarea s-a oprit: ${error.message.orEmpty()}"
-            } finally {
-                activeJob = null
-                refreshFiles()
-            }
+        val intent = Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).apply {
+            action = ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_START_WAN
+            putStringArrayListExtra(
+                ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.EXTRA_MODEL_IDS,
+                ArrayList(missing.map { it.id })
+            )
         }
+        runCatching { ContextCompat.startForegroundService(context, intent) }
+            .onSuccess { pageMessage = "Descărcarea continuă prin serviciul Android, inclusiv când aplicația este în fundal." }
+            .onFailure { pageMessage = "Nu s-a putut porni serviciul de descărcare: \${it.message.orEmpty()}" }
     }
 
     LaunchedEffect(Unit) {
         refreshFiles()
         imageModelInstalled = ImageModelInstaller.isInstalled(context)
+        while (true) {
+            val prefs = context.getSharedPreferences(
+                ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.PREFS_NAME,
+                android.content.Context.MODE_PRIVATE
+            )
+            serviceActive = prefs.getBoolean(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_ACTIVE, false)
+            val modelId = prefs.getString(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_MODEL_ID, "").orEmpty()
+            val status = prefs.getString(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_STATUS, "").orEmpty()
+            val progress = prefs.getFloat(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_PROGRESS, 0f)
+            val downloaded = prefs.getLong(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_DOWNLOADED, 0L)
+            val total = prefs.getLong(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_TOTAL, 0L)
+            val speed = prefs.getLong(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_SPEED, 0L)
+            activeFileId = modelId.takeIf { it.isNotBlank() && it != "image" }
+            if (modelId.isNotBlank() && modelId != "image") {
+                uiStates = uiStates + (modelId to ModelUiState(status, progress, downloaded, total, speed))
+            }
+            if (modelId == "image" && status.isNotBlank()) {
+                imageModelProgress = ImageModelProgress(downloaded, total, status)
+            }
+            imageModelInstalled = ImageModelInstaller.isInstalled(context)
+            if (!serviceActive) {
+                refreshFiles()
+                if (prefs.getBoolean(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.KEY_SUCCESS, false)) {
+                    pageMessage = status
+                } else if (status.startsWith("Eroare")) {
+                    pageMessage = status
+                }
+            }
+            delay(800)
+        }
     }
 
     fun installImageModel() {
-        if (imageModelJob?.isActive == true || imageModelInstalled) return
+        if (serviceActive || imageModelInstalled) return
         if (ImageModelInstaller.availableBytes(context) < ImageModelInstaller.REQUIRED_FREE_BYTES) {
             imageModelProgress = imageModelProgress.copy(status = "Spațiu insuficient. Sunt necesari cel puțin 5,5 GB liberi.")
             return
         }
-        imageModelJob = scope.launch {
-            try {
-                imageModelProgress = ImageModelProgress(0L, ImageModelInstaller.ARCHIVE_BYTES, "Se pregătește descărcarea…")
-                ImageModelInstaller.downloadAndInstall(context) { progress ->
-                    withContext(Dispatchers.Main.immediate) { imageModelProgress = progress }
-                }
-                imageModelInstalled = ImageModelInstaller.isInstalled(context)
-                pageMessage = "Stable Diffusion 1.5 este instalat local."
-            } catch (cancelled: CancellationException) {
-                imageModelProgress = imageModelProgress.copy(status = "Descărcare întreruptă. Poți relua.")
-                throw cancelled
-            } catch (error: Exception) {
-                imageModelProgress = imageModelProgress.copy(status = "Eroare: ${error.message.orEmpty()}")
-            } finally {
-                imageModelJob = null
-                imageModelInstalled = ImageModelInstaller.isInstalled(context)
-            }
-        }
+        val intent = Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java)
+            .setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_START_IMAGE)
+        runCatching { ContextCompat.startForegroundService(context, intent) }
+            .onSuccess { imageModelProgress = ImageModelProgress(0L, ImageModelInstaller.ARCHIVE_BYTES, "Descărcarea continuă în fundal.") }
+            .onFailure { imageModelProgress = imageModelProgress.copy(status = "Nu s-a putut porni serviciul: \${it.message.orEmpty()}") }
     }
 
     Column(
@@ -240,17 +251,17 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 Text("Pachet extern: aproximativ 2,07 GB descărcare; necesită minimum 5,5 GB spațiu liber pentru instalare. Licență CreativeML OpenRAIL-M.")
                 Text("Spațiu liber: ${formatBytes(ImageModelInstaller.availableBytes(context))}", style = MaterialTheme.typography.labelLarge)
                 Text(if (imageModelInstalled) "Model instalat și structură verificată." else imageModelProgress.status, style = MaterialTheme.typography.bodySmall)
-                if (imageModelJob?.isActive == true || imageModelProgress.downloadedBytes > 0L) {
+                if (serviceActive && imageModelProgress.status.contains("Stable Diffusion", true) || imageModelProgress.downloadedBytes > 0L) {
                     LinearProgressIndicator(progress = { imageModelProgress.fraction }, modifier = Modifier.fillMaxWidth())
                     Text("${formatBytes(imageModelProgress.downloadedBytes)} / ${formatBytes(imageModelProgress.totalBytes)} · ${(imageModelProgress.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
                 }
                 Button(
                     onClick = { installImageModel() },
-                    enabled = !imageModelInstalled && imageModelJob?.isActive != true,
+                    enabled = !imageModelInstalled && !serviceActive,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (imageModelInstalled) "Model instalat" else if (imageModelJob?.isActive == true) "Se instalează…" else "Descarcă și instalează modelul de imagini") }
                 if (imageModelJob?.isActive == true) {
-                    OutlinedButton(onClick = { imageModelJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Oprește descărcarea") }
+                    OutlinedButton(onClick = { context.startService(Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_STOP)) }, modifier = Modifier.fillMaxWidth()) { Text("Oprește descărcarea") }
                 }
                 Text("Pachetul modelului nu este inclus în APK și se descarcă doar la apăsarea butonului.", style = MaterialTheme.typography.bodySmall)
             }
@@ -271,7 +282,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                 Text("Spațiu liber: ${formatBytes(WanModelInstaller.availableStorageBytes(context))}", style = MaterialTheme.typography.labelLarge)
                 Button(
                     onClick = { startDownload() },
-                    enabled = activeJob?.isActive != true && files.any { !it.installed },
+                    enabled = !serviceActive && activeJob?.isActive != true && files.any { !it.installed },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (activeJob?.isActive == true) "Descărcare în curs…" else "Descarcă / reia pachetul complet")
@@ -396,7 +407,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
         )
         if (activeJob?.isActive == true) {
             OutlinedButton(
-                onClick = { activeJob?.cancel(); activeJob = null },
+                onClick = { context.startService(Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_STOP)) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Oprește descărcarea") }
         }
