@@ -1,0 +1,30 @@
+name: Alpha23 signing-key recovery probe Alpha16
+
+on:
+  push:
+    branches:
+      - alpha16-ai-model-manager
+    paths:
+      - .github/workflows/alpha23-key-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Alpha16 branch signing cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: text-to-ai-video-debug-keystore-v1
+          fail-on-cache-miss: false
+      - name: Inspect signing identity
+        run: |
+          if [ -s ~/.android/debug.keystore ]; then
+            keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
+          else
+            echo "NO_CACHED_KEY"
+          fi
