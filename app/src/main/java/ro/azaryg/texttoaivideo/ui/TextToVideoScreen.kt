@@ -713,10 +713,28 @@ private fun AiVideoGenerationContent(
     }
 
     LaunchedEffect(Unit) {
-        generatingVideo = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
-        generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, null)
-        generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
-            .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+        while (true) {
+            val active = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
+            val updatedAt = generationPreferences.getLong(WanGenerationService.KEY_UPDATED_AT, 0L)
+            val stale = active && updatedAt > 0L && System.currentTimeMillis() - updatedAt > 120_000L
+            if (stale) {
+                val diagnostic = "Serviciul Wan nu a mai raportat progres de peste 2 minute. Procesul poate să se fi oprit neașteptat; verifică jurnalul de diagnostic."
+                generationPreferences.edit()
+                    .putBoolean(WanGenerationService.KEY_ACTIVE, false)
+                    .putString(WanGenerationService.KEY_STATUS, diagnostic)
+                    .putString(WanGenerationService.KEY_LOGS, (generationPreferences.getString(WanGenerationService.KEY_LOGS, "").orEmpty() + "\\n" + diagnostic).takeLast(6000))
+                    .putLong(WanGenerationService.KEY_UPDATED_AT, System.currentTimeMillis())
+                    .apply()
+                generatingVideo = false
+                generationStatus = diagnostic
+            } else {
+                generatingVideo = active
+                generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, null)
+            }
+            generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
+                .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+            delay(5_000)
+        }
     }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
