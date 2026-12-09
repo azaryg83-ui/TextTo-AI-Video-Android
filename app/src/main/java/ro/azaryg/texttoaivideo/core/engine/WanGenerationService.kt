@@ -77,21 +77,44 @@ class WanGenerationService : Service() {
 
         generationJob = serviceScope.launch {
             try {
-                val result = WanVideoGenerator.generate(applicationContext, prompt) { line ->
-                    val current = readLogs().toMutableList()
-                    line.lineSequence().filter { it.isNotBlank() }.forEach { current.add(it) }
-                    val compact = current.takeLast(MAX_LOG_LINES)
-                    persist(active = true, status = compact.lastOrNull() ?: "Generare în curs…", logs = compact)
-                    updateNotification(compact.lastOrNull() ?: "Generare Wan în curs…")
+                val prompts = intent?.getStringArrayListExtra(EXTRA_PROMPTS)
+                    ?.map { it.trim() }?.filter { it.isNotBlank() }
+                    .orEmpty().ifEmpty { listOf(prompt) }
+                val outputs = mutableListOf<String>()
+                var allSucceeded = true
+                var finalStatus = "Producția s-a încheiat."
+                prompts.forEachIndexed { index, scenePrompt ->
+                    if (stopRequested) throw CancellationException("Generation stopped by user")
+                    val prefix = if (prompts.size > 1) "Scena ${index + 1}/${prompts.size}: " else ""
+                    val currentLogs = readLogs().toMutableList()
+                    currentLogs.add("${prefix}Pornesc generarea Wan…")
+                    persist(active = true, status = "${prefix}generare în curs…", logs = currentLogs)
+                    updateNotification("${prefix}generare în curs…")
+                    val result = WanVideoGenerator.generate(applicationContext, scenePrompt) { line ->
+                        val current = readLogs().toMutableList()
+                        line.lineSequence().filter { it.isNotBlank() }.forEach { current.add("${prefix}$it") }
+                        val compact = current.takeLast(MAX_LOG_LINES)
+                        persist(active = true, status = compact.lastOrNull() ?: "${prefix}Generare în curs…", logs = compact)
+                        updateNotification(compact.lastOrNull() ?: "${prefix}Generare Wan în curs…")
+                    }
+                    result.outputFile?.takeIf { result.success }?.let { outputs.add(it.absolutePath) }
+                    if (!result.success) {
+                        allSucceeded = false
+                        finalStatus = "${prefix}${result.message}"
+                        val failedLogs = readLogs().toMutableList().apply { add(finalStatus) }
+                        persist(active = false, status = finalStatus, logs = failedLogs, success = false, output = outputs.joinToString("\\n"))
+                        break
+                    }
+                    finalStatus = "${prefix}clip AVI generat."
+                    val completedLogs = readLogs().toMutableList().apply { add("${prefix}${result.message}") }
+                    persist(active = true, status = finalStatus, logs = completedLogs, output = outputs.joinToString("\\n"))
                 }
-                val finalStatus = result.message
-                persist(
-                    active = false,
-                    status = finalStatus,
-                    logs = readLogs(),
-                    success = result.success,
-                    output = result.outputFile?.absolutePath.orEmpty()
-                )
+                if (allSucceeded) {
+                    finalStatus = if (prompts.size > 1)
+                        "Au fost generate ${outputs.size}/${prompts.size} clipuri AVI. Montajul MP4 final nu este încă automatizat."
+                    else finalStatus
+                    persist(active = false, status = finalStatus, logs = readLogs(), success = outputs.size == prompts.size, output = outputs.joinToString("\\n"))
+                }
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 updateNotification(if (result.success) "Videoclipul AI este gata." else "Generarea s-a încheiat.")
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -192,6 +215,7 @@ class WanGenerationService : Service() {
         const val ACTION_START = "ro.azaryg.texttoaivideo.action.START_WAN_GENERATION"
         const val ACTION_STOP = "ro.azaryg.texttoaivideo.action.STOP_WAN_GENERATION"
         const val EXTRA_PROMPT = "generation_prompt"
+        const val EXTRA_PROMPTS = "generation_prompts"
         const val PREFS_NAME = "wan_generation_state"
         const val KEY_ACTIVE = "active"
         const val KEY_STATUS = "status"

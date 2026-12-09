@@ -346,6 +346,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
             EditorTab.AI_VIDEO -> AiVideoReadinessContent(
+                scenes = scenes,
                 profile = deviceProfile,
                 isChecking = checkingDevice,
                 onRefresh = {
@@ -678,6 +679,7 @@ private fun MediaContent(
 
 @Composable
 private fun AiVideoReadinessContent(
+    scenes: List<Scene>,
     profile: VideoAiDeviceProfile?,
     isChecking: Boolean,
     onRefresh: () -> Unit,
@@ -735,7 +737,43 @@ private fun AiVideoReadinessContent(
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Generare video Wan", style = MaterialTheme.typography.titleMedium)
+                    Text("Generare video din scenele proiectului", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Trimite automat textele scenelor către Wan 2.1, pe rând. Motorul T2V creează câte un clip AVI pentru fiecare scenă; imaginile generate anterior nu sunt încă folosite ca imagini de intrare (modelul instalat este text-to-video).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text("Scene pregătite: ${scenes.size}", style = MaterialTheme.typography.labelLarge)
+                    Button(
+                        onClick = {
+                            if (!generatingVideo && scenes.isNotEmpty()) {
+                                generationLogs = emptyList()
+                                generationStatus = "Se pornește producția pentru ${scenes.size} scene…"
+                                generatingVideo = true
+                                val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
+                                    action = WanGenerationService.ACTION_START
+                                    putStringArrayListExtra(
+                                        WanGenerationService.EXTRA_PROMPTS,
+                                        ArrayList(scenes.map { it.sourceText.trim() }.filter { it.isNotBlank() })
+                                    )
+                                }
+                                try {
+                                    ContextCompat.startForegroundService(context, serviceIntent)
+                                } catch (error: Exception) {
+                                    generatingVideo = false
+                                    generationStatus = "Serviciul nu a putut porni: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                                }
+                            }
+                        },
+                        enabled = !generatingVideo && scenes.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (generatingVideo) "Se generează clipurile scenelor…" else "Generează clipuri pentru toate scenele")
+                    }
+                    if (scenes.isEmpty()) {
+                        Text("Întoarce-te la Text, analizează scenariul și pregătește scenele înainte de generare.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("Test manual / diagnostic", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Introdu promptul. Generatorul folosește modelul Wan 2.1 T2V 1.3B instalat local și produce un fișier AVI. Nu descarcă modele automat.",
                         style = MaterialTheme.typography.bodySmall
