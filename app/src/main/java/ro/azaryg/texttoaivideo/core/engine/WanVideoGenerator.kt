@@ -2,11 +2,12 @@ package ro.azaryg.texttoaivideo.core.engine
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
-import android.os.Process
+import android.os.Process as AndroidProcess
 import android.os.Debug
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -115,7 +116,7 @@ object WanVideoGenerator {
             "-v"
         )
 
-        var process: Process? = null
+        var process: java.lang.Process? = null
         try {
             onLog("Pornesc Wan 1.3B la 256×256 și 9 cadre: 2 fire CPU, buget Vulkan 0,5 GiB, offload CPU, mmap, streaming pe straturi și VAE tiles 16×16. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
             logFile.delete()
@@ -134,7 +135,7 @@ object WanVideoGenerator {
                 if (logFile.isFile && logFile.length() != lastLength) {
                     lastLength = logFile.length()
                     val tail = readBoundedTail(logFile, LOG_TAIL_BYTES)
-                    if (tail.isNotBlank()) onLog(tail.lineSequence().takeLast(8).joinToString("\n"))
+                    if (tail.isNotBlank()) onLog(tail.lineSequence().toList().takeLast(8).joinToString("\n"))
                 }
                 val nowNanos = System.nanoTime()
                 val liveMemory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
@@ -142,7 +143,7 @@ object WanVideoGenerator {
                 if (nowNanos - lastTelemetryAt >= TimeUnit.SECONDS.toNanos(5)) {
                     val elapsedSeconds = TimeUnit.NANOSECONDS.toMillis(nowNanos - startedAt) / 1000.0
                     val pssMb = Debug.getPss() / 1024
-                    val cpuTimeMs = Process.getElapsedCpuTime()
+                    val cpuTimeMs = AndroidProcess.getElapsedCpuTime()
                     val batteryTemp = readBatteryTemperatureC(app)
                     val thermal = readThermalStatus(app)
                     telemetryFile.appendText("$elapsedSeconds,$liveAvailableMb,$pssMb,$cpuTimeMs,${batteryTemp ?: ""},$thermal\\n")
