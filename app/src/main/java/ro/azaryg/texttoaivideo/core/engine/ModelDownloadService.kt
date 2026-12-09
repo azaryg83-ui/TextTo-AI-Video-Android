@@ -40,7 +40,8 @@ class ModelDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val request = intent ?: return START_NOT_STICKY
+        when (request.action) {
             ACTION_STOP -> {
                 task?.cancel(CancellationException("Oprit de utilizator"))
                 persist(active = false, status = "Descărcarea a fost oprită. Datele parțiale au fost păstrate.")
@@ -53,8 +54,8 @@ class ModelDownloadService : Service() {
         }
         if (task?.isActive == true) return START_REDELIVER_INTENT
 
-        val action = intent?.action ?: return START_NOT_STICKY
-        val ids = intent.getStringArrayListExtra(EXTRA_MODEL_IDS).orEmpty()
+        val action = request.action ?: return START_NOT_STICKY
+        val ids = request.getStringArrayListExtra(EXTRA_MODEL_IDS).orEmpty()
         if (action == ACTION_START_WAN && ids.isEmpty()) {
             persist(false, "Nu au fost selectate componente Wan pentru descărcare.")
             stopSelf(startId)
