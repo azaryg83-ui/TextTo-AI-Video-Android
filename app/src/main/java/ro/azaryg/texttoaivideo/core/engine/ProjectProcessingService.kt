@@ -56,15 +56,24 @@ class ProjectProcessingService : Service() {
         }
         if (task?.isActive == true) return START_REDELIVER_INTENT
         val action = request.action ?: return START_NOT_STICKY
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            notification("Se pregătește operațiunea…"),
-            if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        )
+        val taskType = if (action == ACTION_GENERATE_IMAGES) "images" else "export"
+        persist(true, "Serviciul pornește…", taskType = taskType)
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification("Se pregătește operațiunea…"),
+                if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+                else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } catch (error: Throwable) {
+            val diagnostic = "Pornirea serviciului Android a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+            persist(false, diagnostic, taskType = taskType)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         acquireWakeLock()
-        persist(true, "Se pregătește operațiunea…", taskType = if (action == ACTION_GENERATE_IMAGES) "images" else "export")
+        persist(true, "Serviciul a pornit. Se pregătește operațiunea…", taskType = taskType)
 
         task = serviceScope.launch {
             try {
