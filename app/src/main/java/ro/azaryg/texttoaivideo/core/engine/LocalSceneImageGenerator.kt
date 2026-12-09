@@ -38,10 +38,28 @@ object LocalSceneImageGenerator {
             "Memorie insuficientă pentru Stable Diffusion. RAM total: ${totalMb} MB; disponibil: ${availableMb} MB. Închide aplicațiile din fundal și încearcă din nou."
         }
 
+        onProgress(SceneImageProgress(0, scenes.size, "Verificare model și memorie: RAM ${totalMb} MB total / ${availableMb} MB disponibilă."))
+        val modelDirectory = ImageModelInstaller.modelDirectory(context)
+        val modelFiles = modelDirectory.listFiles()?.filter { it.isFile } ?: emptyList()
+        check(modelFiles.any { it.extension.equals("bin", true) } &&
+            File(modelDirectory, "bpe_simple_vocab_16e6.txt").isFile) {
+            "Modelul Stable Diffusion este incomplet: lipsesc fișierele .bin sau vocabularul BPE."
+        }
+        onProgress(SceneImageProgress(0, scenes.size, "Se inițializează motorul MediaPipe în procesul separat…"))
         val options = ImageGenerator.ImageGeneratorOptions.builder()
-            .setImageGeneratorModelDirectory(ImageModelInstaller.modelDirectory(context).absolutePath)
+            .setImageGeneratorModelDirectory(modelDirectory.absolutePath)
             .build()
-        val generator = ImageGenerator.createFromOptions(context.applicationContext, options)
+        val generator = try {
+            ImageGenerator.createFromOptions(context.applicationContext, options)
+        } catch (error: Throwable) {
+            val diagnosticDirectory = File(context.filesDir, "diagnostics").apply { mkdirs() }
+            File(diagnosticDirectory, "image-generation-last-error.txt").writeText(
+                "stage=mediapipe_initialization\nram_total_mb=${totalMb}\nram_available_mb=${availableMb}\n" +
+                    "model_files=${modelFiles.size}\nerror=${error.javaClass.name}: ${error.message.orEmpty()}\n"
+            )
+            throw error
+        }
+        onProgress(SceneImageProgress(0, scenes.size, "Motor MediaPipe inițializat. Se pregătește directorul de ieșire…"))
         val outputDirectory = File(context.filesDir, "projects/auto-images")
         if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
             generator.close()
