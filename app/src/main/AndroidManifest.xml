@@ -19,6 +19,11 @@
             android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
         <service
+            android:name=".core.engine.ProjectProcessingService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
+        <service
             android:name=".core.engine.WanGenerationService"
             android:process=":wan_generation"
             android:exported="false"
