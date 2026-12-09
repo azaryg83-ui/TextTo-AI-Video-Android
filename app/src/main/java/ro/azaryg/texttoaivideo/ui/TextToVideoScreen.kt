@@ -62,7 +62,7 @@ private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO, MODELS }
 
 @OptIn(UnstableApi::class)
 @Composable
-fun TextToVideoScreen() {
+fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     val context = LocalContext.current
     val preferences = remember {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -130,15 +130,26 @@ fun TextToVideoScreen() {
     Scaffold(
         topBar = {
             Surface(tonalElevation = 2.dp) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "Studio de creare video",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    androidx.compose.material3.TextButton(onClick = {
+                        if (selectedTab != EditorTab.TEXT) {
+                            selectedTab = EditorTab.TEXT
+                            message = "Ai revenit la pagina textului."
+                        } else {
+                            onExitEditor()
+                        }
+                    }) { Text("‹ Înapoi") }
+                    Column(modifier = Modifier.padding(start = 8.dp)) {
+                        Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Studio de creare video",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         },
