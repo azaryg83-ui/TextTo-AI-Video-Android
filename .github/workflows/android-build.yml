@@ -31,6 +31,15 @@ jobs:
           "$SDKMANAGER" --install "ndk;27.1.12297006"
           sudo apt-get update
           sudo apt-get install -y libvulkan-dev glslang-tools glslc spirv-headers
+      - name: Cache pinned Wan 2.1 Vulkan source and native build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/videoai-wan-build
+            app/src/main/jniLibs/arm64-v8a/libquartz-wan.so
+          key: wan21-vulkan-arm64-e31a86ce9110b11a98bd5990c329093244c2d1e-ndk27.1-patch-${{ hashFiles('engine/wan/videoai-android.patch', 'scripts/build-wan-android.sh') }}
+          restore-keys: |
+            wan21-vulkan-arm64-e31a86ce9110b11a98bd5990c329093244c2d1e-ndk27.1-
       - name: Build pinned Wan 2.1 Vulkan engine
         env:
           VIDEOAI_BUILD_JOBS: "2"
