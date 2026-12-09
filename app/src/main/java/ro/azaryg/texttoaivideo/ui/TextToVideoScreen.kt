@@ -149,6 +149,34 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
         message = "Ai revenit la pagina anterioară."
     }
 
+    DisposableEffect(context) {
+        val processingReceiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                if (intent?.action != ProjectProcessingService.ACTION_STATE) return
+                val active = intent.getBooleanExtra(ProjectProcessingService.KEY_ACTIVE, false)
+                val status = intent.getStringExtra(ProjectProcessingService.KEY_STATUS).orEmpty()
+                val type = intent.getStringExtra(ProjectProcessingService.KEY_TYPE).orEmpty()
+                val output = intent.getStringExtra(ProjectProcessingService.KEY_OUTPUT).orEmpty()
+                isGeneratingImages = active && type == "images"
+                isExporting = active && type == "export"
+                if (type == "images" && status.isNotBlank()) imageGenerationStatus = status
+                if (type == "export" && status.isNotBlank()) exportStatus = status
+                if (type == "images" && output.isNotBlank() && output != lastProcessingOutput) {
+                    val generated = output.lineSequence().filter { it.isNotBlank() }.map(Uri::parse).toList()
+                    if (generated.isNotEmpty()) {
+                        imageUris = generated
+                        preferences.edit().putString(IMAGE_URIS_KEY, generated.joinToString("\\n")).apply()
+                        lastProcessingOutput = output
+                        imageGenerationStatus = "Au fost generate ${generated.size} imagini reprezentative."
+                        exportStatus = "Imaginile au fost generate local pentru ${generated.size} scene."
+                    }
+                }
+            }
+        }
+        ContextCompat.registerReceiver(context, processingReceiver, IntentFilter(ProjectProcessingService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(processingReceiver) } }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             val state = context.getSharedPreferences(ProjectProcessingService.PREFS_NAME, Context.MODE_PRIVATE)
