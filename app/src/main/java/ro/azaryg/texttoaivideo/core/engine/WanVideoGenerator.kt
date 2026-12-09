@@ -29,7 +29,7 @@ data class WanGenerationResult(
 object WanVideoGenerator {
     private const val MODEL_DIRECTORY = "models/wan21-t2v-1.3b"
     private const val PROCESS_TIMEOUT_MINUTES = 45L
-    private const val MIN_START_RAM_MB = 2_500L
+    private const val MIN_START_RAM_MB = 6_144L
     private const val MIN_RUNTIME_RAM_MB = 900L
     private const val LOG_TAIL_BYTES = 48L * 1024L
 
@@ -86,7 +86,7 @@ object WanVideoGenerator {
         onLog("Verificare memorie înainte de generare: RAM disponibilă ${availableRamMb} MB; heap nativ ${nativeHeapMb} MB.")
         if (memoryInfo.lowMemory || availableRamMb < MIN_START_RAM_MB) {
             return@withContext WanGenerationResult(false, null, null,
-                "Generarea nu a pornit pentru a proteja telefonul: sunt disponibili ${availableRamMb} MB RAM, iar pragul minim este ${MIN_START_RAM_MB} MB. Închide aplicațiile nefolosite și încearcă din nou.")
+                "Generarea nu a pornit pentru a proteja telefonul: sunt disponibili ${availableRamMb} MB RAM, iar pragul conservator pentru încărcarea modelului este ${MIN_START_RAM_MB} MB. Închide aplicațiile nefolosite și încearcă din nou.")
         }
 
         val args = listOf(
