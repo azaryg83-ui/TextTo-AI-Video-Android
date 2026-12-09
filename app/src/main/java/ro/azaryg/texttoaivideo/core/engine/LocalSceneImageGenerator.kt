@@ -45,7 +45,7 @@ object LocalSceneImageGenerator {
             File(modelDirectory, "bpe_simple_vocab_16e6.txt").isFile) {
             "Modelul Stable Diffusion este incomplet: lipsesc fișierele .bin sau vocabularul BPE."
         }
-        onProgress(SceneImageProgress(0, scenes.size, "Se inițializează motorul MediaPipe în procesul separat…"))
+        onProgress(SceneImageProgress(0, scenes.size, "Se inițializează motorul MediaPipe în procesul aplicației…"))
         val options = ImageGenerator.ImageGeneratorOptions.builder()
             .setImageGeneratorModelDirectory(modelDirectory.absolutePath)
             .build()
@@ -54,7 +54,7 @@ object LocalSceneImageGenerator {
         } catch (error: Throwable) {
             val diagnosticDirectory = File(context.filesDir, "diagnostics").apply { mkdirs() }
             File(diagnosticDirectory, "image-generation-last-error.txt").writeText(
-                "stage=mediapipe_initialization\nram_total_mb=${totalMb}\nram_available_mb=${availableMb}\n" +
+                "stage=mediapipe_initialization\ntimestamp_ms=${System.currentTimeMillis()}\nram_total_mb=${totalMb}\nram_available_mb=${availableMb}\n" +
                     "model_files=${modelFiles.size}\nerror=${error.javaClass.name}: ${error.message.orEmpty()}\n"
             )
             throw error
