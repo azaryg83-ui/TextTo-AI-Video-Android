@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 class WanGenerationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var generationJob: Job? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var stopRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -89,6 +91,7 @@ class WanGenerationService : Service() {
             }
         )
 
+        acquireWakeLock()
         generationJob = serviceScope.launch {
             try {
                 val prompts = intent?.getStringArrayListExtra(EXTRA_PROMPTS)
@@ -131,6 +134,7 @@ class WanGenerationService : Service() {
                 }
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
                 updateNotification(if (allSucceeded) "Generarea s-a încheiat cu succes." else "Generarea s-a oprit la o scenă cu eroare.")
+                releaseWakeLock()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } catch (cancelled: CancellationException) {
@@ -157,8 +161,25 @@ class WanGenerationService : Service() {
 
     override fun onDestroy() {
         generationJob?.cancel()
+        releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+
+    private fun acquireWakeLock() {
+        runCatching {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TextToAIVideo:WanInference").apply {
+                setReferenceCounted(false)
+                acquire(6L * 60L * 60L * 1000L)
+            }
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        wakeLock = null
     }
 
     private fun persist(
