@@ -187,6 +187,33 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) {
         refreshFiles()
+        imageModelInstalled = ImageModelInstaller.isInstalled(context)
+    }
+
+    fun installImageModel() {
+        if (imageModelJob?.isActive == true || imageModelInstalled) return
+        if (ImageModelInstaller.availableBytes(context) < ImageModelInstaller.REQUIRED_FREE_BYTES) {
+            imageModelProgress = imageModelProgress.copy(status = "Spațiu insuficient. Sunt necesari cel puțin 5,5 GB liberi.")
+            return
+        }
+        imageModelJob = scope.launch {
+            try {
+                imageModelProgress = ImageModelProgress(0L, ImageModelInstaller.ARCHIVE_BYTES, "Se pregătește descărcarea…")
+                ImageModelInstaller.downloadAndInstall(context) { progress ->
+                    withContext(Dispatchers.Main.immediate) { imageModelProgress = progress }
+                }
+                imageModelInstalled = ImageModelInstaller.isInstalled(context)
+                pageMessage = "Stable Diffusion 1.5 este instalat local."
+            } catch (cancelled: CancellationException) {
+                imageModelProgress = imageModelProgress.copy(status = "Descărcare întreruptă. Poți relua.")
+                throw cancelled
+            } catch (error: Exception) {
+                imageModelProgress = imageModelProgress.copy(status = "Eroare: ${error.message.orEmpty()}")
+            } finally {
+                imageModelJob = null
+                imageModelInstalled = ImageModelInstaller.isInstalled(context)
+            }
+        }
     }
 
     Column(
