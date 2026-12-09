@@ -53,7 +53,7 @@ class ModelDownloadService : Service() {
         }
         if (task?.isActive == true) return START_REDELIVER_INTENT
 
-        val action = intent.action ?: return START_NOT_STICKY
+        val action = intent?.action ?: return START_NOT_STICKY
         val ids = intent.getStringArrayListExtra(EXTRA_MODEL_IDS).orEmpty()
         if (action == ACTION_START_WAN && ids.isEmpty()) {
             persist(false, "Nu au fost selectate componente Wan pentru descărcare.")
@@ -76,7 +76,7 @@ class ModelDownloadService : Service() {
                 if (action == ACTION_START_IMAGE) {
                     ImageModelInstaller.downloadAndInstall(applicationContext) { p ->
                         val percent = (p.fraction * 100).toInt()
-                        val speed = readSpeed(p.downloadedBytes)
+                        val speed = 0L
                         val message = "${p.status} · $percent%"
                         persist(true, message, p.fraction, p.downloadedBytes, p.totalBytes, speed)
                         updateNotification(message)
@@ -204,7 +204,6 @@ class ModelDownloadService : Service() {
         else -> "$value B"
     }
 
-    private fun readSpeed(downloaded: Long): Long = 0L
 
     companion object {
         const val ACTION_START_WAN = "ro.azaryg.texttoaivideo.action.DOWNLOAD_WAN_MODELS"
