@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
+import ro.azaryg.texttoaivideo.core.engine.ImageModelInstaller
 import ro.azaryg.texttoaivideo.core.engine.LocalSceneImageGenerator
 import ro.azaryg.texttoaivideo.core.engine.SceneImageProgress
 import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
