@@ -262,12 +262,6 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Pachetul Wan 2.1 · Q4 calibrat"        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Pachetul Wan 2.1 · Q4 calibrat", style = MaterialTheme.typography.titleMedium)
                 Text("Aproximativ 4,725 GB în total. Folosim checkpoint-ul Q4 calibrat recomandat de proiectul modelului și cele două componente obligatorii. Descărcarea se face numai la cerere, una după alta.")
                 Text(
