@@ -81,9 +81,9 @@ object WanModelPackPreflight {
         val components = listOf(diffusion, vae, textEncoder)
         val allPresent = components.all { it.present && !it.ambiguous }
 
-        // A conservative diagnostic floor, not a claim about the backend's exact requirements.
+        // A minimum diagnostic floor, not a claim about the backend's exact requirements.
         // Passing it never authorizes inference; native/GPU allocations still need a separate test.
-        val memoryThresholdMb = 2_500L
+        val memoryThresholdMb = 1_800L
         val summary = when {
             !directory.exists() -> "Directorul modelului nu există încă. Nu s-a descărcat nimic."
             components.any { it.ambiguous } -> "Există mai multe fișiere candidate pentru o componentă. Pachetul trebuie clarificat."
