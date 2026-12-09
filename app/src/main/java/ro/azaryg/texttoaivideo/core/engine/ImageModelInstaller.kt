@@ -22,7 +22,7 @@ object ImageModelInstaller {
     const val ARCHIVE_BYTES = 2_067_658_596L
     const val REQUIRED_FREE_BYTES = 5_500_000_000L
     const val SHA256 = "b8de2f5c339b63d9b9fb6c17d56b73128597e1189bda43965d86bc829b3cfc96"
-    private const val URL = "https://huggingface.co/cuesetac/sd15-mediapipe/resolve/main/sd15-mediapipe.zip"
+    private const val DOWNLOAD_URL = "https://huggingface.co/cuesetac/sd15-mediapipe/resolve/main/sd15-mediapipe.zip"
     private const val ROOT = "models/sd15-mediapipe"
     private const val ARCHIVE = "sd15-mediapipe.zip"
 
@@ -46,7 +46,7 @@ object ImageModelInstaller {
             val archive = archiveFile(context)
             val partial = File(root, "$ARCHIVE.part")
             var offset = if (partial.isFile) partial.length() else 0L
-            val connection = (URL(URL).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(DOWNLOAD_URL).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30_000
                 readTimeout = 90_000
                 instanceFollowRedirects = true
