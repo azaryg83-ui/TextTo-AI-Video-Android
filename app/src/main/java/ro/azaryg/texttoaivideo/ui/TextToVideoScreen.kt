@@ -131,40 +131,66 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     Scaffold(
         topBar = {
             Surface(tonalElevation = 2.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    androidx.compose.material3.TextButton(onClick = {
-                        if (selectedTab != EditorTab.TEXT) {
-                            selectedTab = EditorTab.TEXT
-                            message = "Ai revenit la pagina textului."
-                        } else {
-                            onExitEditor()
-                        }
-                    }) { Text("‹ Înapoi") }
-                    Column(modifier = Modifier.padding(start = 8.dp)) {
-                        Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            if (advancedEditing) "Editare avansată" else "Flux automat",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { advancedEditing = !advancedEditing }) {
-                        Text(if (advancedEditing) "Automat" else "Avansat")
-                    }
-                    if (!advancedEditing && selectedTab != EditorTab.TEXT) {
-                        TextButton(onClick = {
-                            selectedTab = when (selectedTab) {
-                                EditorTab.SCENES -> EditorTab.MEDIA
-                                EditorTab.MEDIA -> EditorTab.AI_VIDEO
-                                EditorTab.AI_VIDEO -> EditorTab.MODELS
-                                EditorTab.MODELS -> EditorTab.TEXT
-                                EditorTab.TEXT -> EditorTab.TEXT
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            if (selectedTab != EditorTab.TEXT) {
+                                selectedTab = EditorTab.TEXT
+                                message = "Ai revenit la pagina textului."
+                            } else {
+                                onExitEditor()
                             }
-                        }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›") }
+                        }) { Text("‹ Înapoi") }
+                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                            Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                if (advancedEditing) "Editare avansată" else "Flux automat",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (!advancedEditing && selectedTab != EditorTab.TEXT) {
+                            TextButton(onClick = {
+                                selectedTab = when (selectedTab) {
+                                    EditorTab.SCENES -> EditorTab.MEDIA
+                                    EditorTab.MEDIA -> EditorTab.AI_VIDEO
+                                    EditorTab.AI_VIDEO -> EditorTab.MODELS
+                                    EditorTab.MODELS -> EditorTab.TEXT
+                                    EditorTab.TEXT -> EditorTab.TEXT
+                                }
+                            }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›") }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (advancedEditing) {
+                            OutlinedButton(
+                                onClick = { advancedEditing = false },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Flux automat", maxLines = 1) }
+                            Button(
+                                onClick = { advancedEditing = true },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Editare avansată", maxLines = 1) }
+                        } else {
+                            Button(
+                                onClick = { advancedEditing = false },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Flux automat", maxLines = 1) }
+                            OutlinedButton(
+                                onClick = { advancedEditing = true },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Editare avansată", maxLines = 1) }
+                        }
                     }
                 }
             }
