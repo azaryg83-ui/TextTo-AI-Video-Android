@@ -64,7 +64,7 @@ private const val PREFS_NAME = "text_to_video_draft"
 private const val DRAFT_KEY = "source_text"
 private const val IMAGE_URIS_KEY = "image_uris"
 
-private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO, MODELS }
+private enum class EditorTab { TEXT, SCENES, MEDIA, AI_VIDEO }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -109,18 +109,8 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     var imageGenerationStatus by remember { mutableStateOf("Imaginile scenelor pot fi generate automat cu modelul local.") }
     var imageGenerationProgress by remember { mutableStateOf<SceneImageProgress?>(null) }
     var isExporting by remember { mutableStateOf(false) }
-    var deviceProfile by remember { mutableStateOf<VideoAiDeviceProfile?>(null) }
-    var checkingDevice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val segmenter = remember { SceneSegmenter() }
-
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == EditorTab.AI_VIDEO && deviceProfile == null && !checkingDevice) {
-            checkingDevice = true
-            deviceProfile = runCatching { VideoAiDeviceProfile.inspect(context) }.getOrNull()
-            checkingDevice = false
-        }
-    }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -242,14 +232,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                     onClick = { navigateToTab(EditorTab.AI_VIDEO) },
                     icon = { Text("AI", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("AI Video") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == EditorTab.MODELS,
-                    onClick = { navigateToTab(EditorTab.MODELS) },
-                    icon = { Text("↓", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text("Modele") }
-                )
-            }
+                )            }
         }
     ) { innerPadding ->
         when (selectedTab) {
@@ -315,7 +298,6 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                         }
                     }
                 },
-                onOpenModels = { navigateToTab(EditorTab.MODELS) },
                 onAddImages = { imagePicker.launch(arrayOf("image/*")) },
                 onRemoveImage = { uri ->
                     imageUris = imageUris.filterNot { it == uri }
@@ -345,20 +327,8 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
-            EditorTab.AI_VIDEO -> AiVideoReadinessContent(
+            EditorTab.AI_VIDEO -> AiVideoGenerationContent(
                 scenes = scenes,
-                profile = deviceProfile,
-                isChecking = checkingDevice,
-                onRefresh = {
-                    scope.launch {
-                        checkingDevice = true
-                        deviceProfile = runCatching { VideoAiDeviceProfile.inspect(context) }.getOrNull()
-                        checkingDevice = false
-                    }
-                },
-                modifier = Modifier.fillMaxSize().padding(innerPadding)
-            )
-            EditorTab.MODELS -> AiModelManagerScreen(
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
         }
@@ -524,7 +494,6 @@ private fun MediaContent(
     imageGenerationStatus: String,
     imageGenerationProgress: SceneImageProgress?,
     onGenerateImages: () -> Unit,
-    onOpenModels: () -> Unit,
     onAddImages: () -> Unit,
     onRemoveImage: (Uri) -> Unit,
     onDurationChange: (Int) -> Unit,
@@ -561,9 +530,7 @@ private fun MediaContent(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isGeneratingImages) "Se generează imagini…" else "Generează imagini AI din scene") }
                 if (!ImageModelInstaller.isInstalled(LocalContext.current)) {
-                    OutlinedButton(onClick = onOpenModels, enabled = !isGeneratingImages, modifier = Modifier.fillMaxWidth()) {
-                        Text("Instalează modelul de imagini")
-                    }
+                    Text("Modelele AI se gestionează din Setări → Modele AI.", style = MaterialTheme.typography.bodySmall)
                 }
                 if (isGeneratingImages && imageGenerationProgress != null) {
                     androidx.compose.material3.LinearProgressIndicator(
@@ -678,23 +645,11 @@ private fun MediaContent(
 
 
 @Composable
-private fun AiVideoReadinessContent(
+private fun AiVideoGenerationContent(
     scenes: List<Scene>,
-    profile: VideoAiDeviceProfile?,
-    isChecking: Boolean,
-    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var checkingWan by remember { mutableStateOf(false) }
-    var wanResult by remember { mutableStateOf<String?>(null) }
-    var wanPassed by remember { mutableStateOf(false) }
-    var checkingModelPack by remember { mutableStateOf(false) }
-    var modelPackStatus by remember { mutableStateOf<WanModelPackStatus?>(null) }
-    var runningNativeProbe by remember { mutableStateOf(false) }
-    var nativeProbeResult by remember { mutableStateOf<NativeMemoryProbeResult?>(null) }
-    var generationPrompt by remember { mutableStateOf("") }
     var generatingVideo by remember { mutableStateOf(false) }
     var generationStatus by remember { mutableStateOf<String?>(null) }
     var generationLogs by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -708,46 +663,33 @@ private fun AiVideoReadinessContent(
         generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
             .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
     }
-
     LaunchedEffect(generatingVideo) {
         while (generatingVideo) {
             val active = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
             generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, generationStatus)
             generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
                 .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
-            if (!active) generatingVideo = false
-            else delay(1000)
+            if (!active) generatingVideo = false else delay(1000)
         }
     }
-
-    LazyColumn(
-        modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    LazyColumn(modifier = modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Motor de generare video AI", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "Motorul Wan este inclus în aplicație. Verificăm dacă Android îl poate porni pe telefon.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Generare video AI", style = MaterialTheme.typography.titleLarge)
+                Text("Etapa următoare: transformă scenele proiectului în clipuri video.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Generare video din scenele proiectului", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Trimite automat textele scenelor către Wan 2.1, pe rând. Motorul T2V creează câte un clip AVI pentru fiecare scenă; imaginile generate anterior nu sunt încă folosite ca imagini de intrare (modelul instalat este text-to-video).",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("Scenele proiectului", style = MaterialTheme.typography.titleMedium)
                     Text("Scene pregătite: ${scenes.size}", style = MaterialTheme.typography.labelLarge)
+                    Text("Clipurile vor fi generate în ordinea scenelor. Managerul modelelor AI se află separat în Setări.", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = {
                             if (!generatingVideo && scenes.isNotEmpty()) {
                                 generationLogs = emptyList()
-                                generationStatus = "Se pornește producția pentru ${scenes.size} scene…"
+                                generationStatus = "Se pornește generarea pentru ${scenes.size} scene…"
                                 generatingVideo = true
                                 val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
                                     action = WanGenerationService.ACTION_START
@@ -766,266 +708,20 @@ private fun AiVideoReadinessContent(
                         },
                         enabled = !generatingVideo && scenes.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (generatingVideo) "Se generează clipurile scenelor…" else "Generează clipuri pentru toate scenele")
-                    }
-                    if (scenes.isEmpty()) {
-                        Text("Întoarce-te la Text, analizează scenariul și pregătește scenele înainte de generare.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    androidx.compose.material3.HorizontalDivider()
-                    Text("Test manual / diagnostic", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Introdu promptul. Generatorul folosește modelul Wan 2.1 T2V 1.3B instalat local și produce un fișier AVI. Nu descarcă modele automat.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedTextField(
-                        value = generationPrompt,
-                        onValueChange = { generationPrompt = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Descrie videoclipul") },
-                        placeholder = { Text("Ex.: Un lup aleargă printr-o pădure înzăpezită, cinematic…") },
-                        minLines = 3,
-                        maxLines = 5,
-                        enabled = !generatingVideo
-                    )
-                    Button(
-                        onClick = {
-                            if (!generatingVideo && generationPrompt.isNotBlank()) {
-                                generationLogs = emptyList()
-                                generationStatus = "Se pornește serviciul de generare în fundal…"
-                                generatingVideo = true
-                                val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
-                                    action = WanGenerationService.ACTION_START
-                                    putExtra(WanGenerationService.EXTRA_PROMPT, generationPrompt.trim())
-                                }
-                                try {
-                                    ContextCompat.startForegroundService(context, serviceIntent)
-                                } catch (error: Exception) {
-                                    generatingVideo = false
-                                    generationStatus = "Serviciul nu a putut porni: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
-                                }
-                            }
-                        },
-                        enabled = !generatingVideo && generationPrompt.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (generatingVideo) "Se generează în fundal…" else "Generează videoclip AI")
-                    }
+                    ) { Text(if (generatingVideo) "Se generează clipurile…" else "Generează videoclipurile scenelor") }
+                    if (scenes.isEmpty()) Text("Nu există scene. Revino la scenariu și pregătește scenele înainte de generare.")
                     if (generatingVideo) {
-                        OutlinedButton(
-                            onClick = {
-                                context.startService(
-                                    Intent(context, WanGenerationService::class.java).setAction(WanGenerationService.ACTION_STOP)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Oprește generarea") }
+                        OutlinedButton(onClick = {
+                            context.startService(Intent(context, WanGenerationService::class.java).setAction(WanGenerationService.ACTION_STOP))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Oprește generarea") }
                     }
                     generationStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     if (generationLogs.isNotEmpty()) {
-                        Text("Jurnalul generării", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            generationLogs.takeLast(8).joinToString("\\n"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Progresul generării", style = MaterialTheme.typography.labelLarge)
+                        Text(generationLogs.takeLast(8).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Diagnostic hardware", style = MaterialTheme.typography.titleMedium)
-                    if (profile == null) {
-                        Text(
-                            if (isChecking) "Se verifică procesorul grafic, Vulkan și memoria…" else "Diagnosticul nu este disponibil. Reîncearcă.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    } else {
-                        ProfileLine("Telefon", "${profile.manufacturer} ${profile.model}")
-                        ProfileLine("Android", profile.androidVersion)
-                        ProfileLine("GPU", profile.glRenderer)
-                        ProfileLine("OpenGL ES", profile.glVersion)
-                        ProfileLine("Vulkan", profile.vulkanVersion)
-                        ProfileLine("Nivel Vulkan", profile.vulkanLevel)
-                        ProfileLine("Dispozitiv Vulkan detectat", profile.nativeVulkan.deviceName)
-                        ProfileLine("Vulkan nativ", if (profile.nativeVulkan.available) "Disponibil" else "Indisponibil")
-                        ProfileLine("Vulkan Compute", if (profile.nativeVulkan.computeQueue) "Suportat" else "Nedetectat")
-                        ProfileLine("Memorie GPU locală", "${profile.nativeVulkan.deviceLocalMemoryMb} MB")
-                        ProfileLine("Buffer GPU maxim", "${profile.nativeVulkan.maxStorageBufferMb} MB")
-                        ProfileLine("Test Vulkan", profile.nativeVulkan.diagnostic)
-                        ProfileLine("Test execuție GPU", profile.nativeVulkan.queueExecutionTest)
-                        ProfileLine("Test shader compute", profile.nativeVulkan.computeShaderTest)
-                        ProfileLine("RAM totală", "${String.format("%.1f", profile.totalRamMb / 1024.0)} GB")
-                        ProfileLine("RAM disponibilă acum", "${profile.availableRamMb} MB")
-                        ProfileLine("Clasa memorie aplicație", "${profile.appMemoryClassMb} MB")
-                        ProfileLine("Heap maxim JVM", "${profile.appMaxHeapMb} MB")
-                        ProfileLine("Stocare internă liberă", "${profile.internalStorageAvailableMb} MB")
-                        ProfileLine("Procesoare logice", profile.cpuCores.toString())
-                        ProfileLine("Arhitectură", profile.abi)
-                    }
-                    OutlinedButton(onClick = onRefresh, enabled = !isChecking, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (isChecking) "Se verifică…" else "Verifică din nou")
-                    }
-                }
-            }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Motor Wan 2.1 / Vulkan", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Executabil ARM64 inclus în APK. Testul pornește motorul cu parametrul --help; nu încarcă modelul și nu consumă memoria necesară generării."
-                    )
-                    Button(
-                        onClick = {
-                            if (!checkingWan) {
-                                checkingWan = true
-                                wanResult = null
-                                scope.launch {
-                                    val result = WanEngineRunner.check(context)
-                                    wanPassed = result.available
-                                    wanResult = result.details
-                                    checkingWan = false
-                                }
-                            }
-                        },
-                        enabled = !checkingWan,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (checkingWan) "Se pornește motorul…" else "Testează motorul Wan")
-                    }
-                    wanResult?.let { result ->
-                        Text(
-                            if (wanPassed) "Motorul a pornit cu succes." else "Pornirea motorului nu a fost confirmată.",
-                            color = if (wanPassed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Text(result, style = MaterialTheme.typography.bodySmall)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (!checkingModelPack) {
-                                checkingModelPack = true
-                                scope.launch {
-                                    modelPackStatus = WanModelPackPreflight.inspect(context)
-                                    checkingModelPack = false
-                                }
-                            }
-                        },
-                        enabled = !checkingModelPack,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (checkingModelPack) "Se verifică fișierele…" else "Verifică pachetul modelului")
-                    }
-                    modelPackStatus?.let { status ->
-                        Text(status.summary, style = MaterialTheme.typography.bodySmall)
-                        status.components.forEach { component ->
-                            val state = when {
-                                component.ambiguous -> "Ambiguu – mai multe fișiere"
-                                component.present -> "Găsit · " + component.sizeMb + " MB"
-                                else -> "Lipsește"
-                            }
-                            ProfileLine(component.label, component.fileName?.let { it + " · " + state } ?: state)
-                        }
-                        ProfileLine("RAM disponibilă acum", status.availableRamMb.toString() + " MB")
-                        ProfileLine("RAM totală", status.totalRamMb.toString() + " MB")
-                        ProfileLine("Prag RAM preliminar", status.memoryThresholdMb.toString() + " MB")
-                        ProfileLine("Sistem în stare low-memory", if (status.lowMemory) "Da" else "Nu")
-                        ProfileLine("Heap maxim JVM", status.appMaxHeapMb.toString() + " MB")
-                        ProfileLine("Heap nativ alocat", status.nativeHeapAllocatedMb.toString() + " MB")
-                        ProfileLine("Heap nativ liber", status.nativeHeapFreeMb.toString() + " MB")
-                        ProfileLine("Memorie proces RSS", status.processRssMb?.let { "$it MB" } ?: "Indisponibil")
-                        ProfileLine("Vârf memorie proces", status.processPeakRssMb?.let { "$it MB" } ?: "Indisponibil")
-                        ProfileLine("Stocare liberă", status.storageAvailableMb.toString() + " MB")
-                        Text(
-                            "Director verificat: " + status.modelDirectory,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "Verificarea nu descarcă și nu încarcă modelul. Inferența rămâne blocată până la validarea memoriei native.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Test controlat de memorie nativă", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Alocă temporar maximum 16 MB în blocuri de 4 MB, atinge paginile și păstrează o rezervă de cel puțin 1,5 GB RAM. Nu încarcă modelul și nu alocă memorie Vulkan."
-                    )
-                    Button(
-                        onClick = {
-                            if (!runningNativeProbe) {
-                                runningNativeProbe = true
-                                nativeProbeResult = null
-                                scope.launch {
-                                    nativeProbeResult = NativeMemoryProbe.run(context)
-                                    runningNativeProbe = false
-                                }
-                            }
-                        },
-                        enabled = !runningNativeProbe,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (runningNativeProbe) "Se testează memoria…" else "Testează memoria nativă")
-                    }
-                    nativeProbeResult?.let { result ->
-                        Text(
-                            if (result.passed) "Alocarea nativă controlată a reușit." else "Testul nu a trecut complet.",
-                            color = if (result.passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        ProfileLine("Alocat temporar", "${result.allocatedMb} MB")
-                        ProfileLine("RAM disponibilă la început", "${result.baselineAvailableMb} MB")
-                        ProfileLine("Cel mai mic nivel RAM observat", "${result.lowestAvailableMb} MB")
-                        ProfileLine("RSS înainte / după", "${result.rssBeforeMb?.toString() ?: "—"} / ${result.rssAfterMb?.toString() ?: "—"} MB")
-                        ProfileLine("Heap nativ înainte / după", "${result.nativeHeapBeforeMb} / ${result.nativeHeapAfterMb} MB")
-                        Text(result.message, style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            "Rezultatul validează doar alocări RAM native/directe limitate. Nu dovedește că Vulkan sau Wan pot încărca modelul.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Model candidat: Wan 2.1 T2V 1.3B", style = MaterialTheme.typography.titleMedium)
-                    Text("Pachet candidat: aproximativ 4,73 GB. Modelul nu este inclus în APK și nu se descarcă automat.")
-                    if (profile != null) {
-                        Text(
-                            "Profilul telefonului: heap JVM ${profile.appMaxHeapMb} MB; RAM disponibilă la ultima verificare ${profile.availableRamMb} MB. Generarea folosește offload CPU, încărcare pe straturi și memory mapping pentru a reduce presiunea pe GPU/RAM. Reușita inferenței trebuie confirmată prin primul videoclip real.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Text(
-                        "Pachetul de modele se descarcă separat din fila Modele. După instalare, butonul Generează videoclip AI pornește testul real. Rezultatul curent al motorului este AVI; compatibilitatea și consumul de memorie se confirmă pe telefon.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-        item {
-            Text(
-                "Testul --help confirmă doar pornirea executabilului. Nu este încă un test de generare video AI.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
