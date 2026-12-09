@@ -119,7 +119,7 @@ class WanGenerationService : Service() {
                     persist(active = false, status = finalStatus, logs = readLogs(), success = outputs.size == prompts.size, output = outputs.joinToString("\\n"))
                 }
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
-                updateNotification(if (result.success) "Videoclipul AI este gata." else "Generarea s-a încheiat.")
+                updateNotification(if (allSucceeded) "Generarea s-a încheiat cu succes." else "Generarea s-a oprit la o scenă cu eroare.")
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } catch (cancelled: CancellationException) {
