@@ -179,7 +179,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            val state = context.getSharedPreferences(ProjectProcessingService.PREFS_NAME, Context.MODE_PRIVATE)
+            val state = context.getSharedPreferences(ProjectProcessingService.PREFS_NAME, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
             val active = state.getBoolean(ProjectProcessingService.KEY_ACTIVE, false)
             val status = state.getString(ProjectProcessingService.KEY_STATUS, "").orEmpty()
             val type = state.getString(ProjectProcessingService.KEY_TYPE, "").orEmpty()
