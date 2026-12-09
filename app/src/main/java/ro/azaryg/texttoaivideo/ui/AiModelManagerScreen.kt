@@ -289,6 +289,41 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        activeFileId?.let { downloadingId ->
+            val downloadingSpec = WanModelInstaller.catalog.firstOrNull { it.id == downloadingId }
+            val downloadingState = uiStates[downloadingId] ?: ModelUiState("Se pregătește descărcarea…")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("DESCĂRCARE ÎN TIMP REAL", style = MaterialTheme.typography.labelLarge)
+                    Text(downloadingSpec?.title ?: "Model AI", style = MaterialTheme.typography.titleSmall)
+                    Text(downloadingState.status, style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(
+                        progress = { downloadingState.progress },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "${(downloadingState.progress * 100).toInt()}% · ${formatBytes(downloadingState.downloadedBytes)} / ${formatBytes(downloadingState.totalBytes)}",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        if (downloadingState.speedBytesPerSecond > 0L) {
+                            Text("${formatBytes(downloadingState.speedBytesPerSecond)}/s", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+
         diagnostic?.let { status ->
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
