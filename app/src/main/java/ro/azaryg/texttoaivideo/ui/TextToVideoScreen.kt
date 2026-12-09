@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
+import ro.azaryg.texttoaivideo.core.engine.ProjectProcessingService
 import ro.azaryg.texttoaivideo.core.engine.ImageModelInstaller
 import ro.azaryg.texttoaivideo.core.engine.LocalSceneImageGenerator
 import ro.azaryg.texttoaivideo.core.engine.SceneImageProgress
@@ -113,6 +114,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     var imageGenerationProgress by remember { mutableStateOf<SceneImageProgress?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var lastProcessingOutput by remember { mutableStateOf("") }
     val segmenter = remember { SceneSegmenter() }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -143,6 +145,39 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     BackHandler {
         goBackTab()
         message = "Ai revenit la pagina anterioară."
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val state = context.getSharedPreferences(ProjectProcessingService.PREFS_NAME, Context.MODE_PRIVATE)
+            val active = state.getBoolean(ProjectProcessingService.KEY_ACTIVE, false)
+            val status = state.getString(ProjectProcessingService.KEY_STATUS, "").orEmpty()
+            val type = state.getString(ProjectProcessingService.KEY_TYPE, "").orEmpty()
+            val progress = state.getFloat(ProjectProcessingService.KEY_PROGRESS, 0f)
+            val output = state.getString(ProjectProcessingService.KEY_OUTPUT, "").orEmpty()
+            isGeneratingImages = active && type == "images"
+            isExporting = active && type == "export"
+            if (type == "images" && output.isNotBlank() && output != lastProcessingOutput) {
+                val generated = output.lineSequence().filter { it.isNotBlank() }.map(Uri::parse).toList()
+                if (generated.isNotEmpty()) {
+                    imageUris = generated
+                    preferences.edit().putString(IMAGE_URIS_KEY, generated.joinToString("\n")).apply()
+                    lastProcessingOutput = output
+                    imageGenerationStatus = "Au fost generate " + generated.size + " imagini reprezentative."
+                    exportStatus = "Imaginile au fost generate local pentru " + generated.size + " scene."
+                }
+            }
+            if (type == "images") {
+                imageGenerationStatus = status
+                imageGenerationProgress = if (active) SceneImageProgress(
+                    (progress * scenes.size).toInt().coerceIn(0, scenes.size),
+                    scenes.size.coerceAtLeast(1),
+                    status.take(90)
+                ) else imageGenerationProgress
+            }
+            if (type == "export" && status.isNotBlank()) exportStatus = status
+            delay(900)
+        }
     }
 
     Scaffold(
@@ -279,26 +314,18 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 imageGenerationProgress = imageGenerationProgress,
                 onGenerateImages = {
                     if (!isGeneratingImages && scenes.isNotEmpty()) {
-                        isGeneratingImages = true
-                        imageGenerationStatus = "Se pregătește generatorul local…"
-                        scope.launch {
-                            try {
-                                val generated = LocalSceneImageGenerator.generateAll(context, scenes.take(ImageSequenceExporter.MAX_IMAGES)) { progress ->
-                                    withContext(Dispatchers.Main.immediate) {
-                                        imageGenerationProgress = progress
-                                        imageGenerationStatus = "Imagine ${progress.completed}/${progress.total}: ${progress.sceneText}"
-                                    }
-                                }
-                                imageUris = generated
-                                preferences.edit().putString(IMAGE_URIS_KEY, generated.joinToString("\\n")).apply()
-                                imageGenerationStatus = "Au fost generate ${generated.size} imagini reprezentative. Videoclipul poate fi exportat."
-                                exportStatus = "Imaginile au fost generate local pentru ${generated.size} scene."
-                            } catch (error: Exception) {
-                                imageGenerationStatus = error.message ?: "Generarea imaginilor a eșuat."
-                            } finally {
-                                isGeneratingImages = false
-                            }
+                        val selectedScenes = scenes.take(ImageSequenceExporter.MAX_IMAGES)
+                        val intent = Intent(context, ProjectProcessingService::class.java).apply {
+                            action = ProjectProcessingService.ACTION_GENERATE_IMAGES
+                            putStringArrayListExtra(ProjectProcessingService.EXTRA_SCENE_TEXTS, ArrayList(selectedScenes.map { it.sourceText }))
+                            putIntegerArrayListExtra(ProjectProcessingService.EXTRA_SCENE_INDEXES, ArrayList(selectedScenes.map { it.index }))
                         }
+                        runCatching { ContextCompat.startForegroundService(context, intent) }
+                            .onSuccess {
+                                isGeneratingImages = true
+                                imageGenerationStatus = "Generarea imaginilor continuă în serviciul Android, inclusiv în fundal."
+                            }
+                            .onFailure { imageGenerationStatus = "Nu s-a putut porni generarea în fundal: " + it.message.orEmpty() }
                     }
                 },
                 onAddImages = { imagePicker.launch(arrayOf("image/*")) },
@@ -310,17 +337,20 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 onDurationChange = { secondsPerImage = it },
                 onExport = {
                     if (!isExporting && imageUris.isNotEmpty()) {
-                        isExporting = true
-                        ImageSequenceExporter.export(
-                            context = context,
-                            imageUris = imageUris,
-                            secondsPerImage = secondsPerImage,
-                            onStatus = { exportStatus = it },
-                            onSuccess = { _ ->
-                                isExporting = false
-                                exportStatus = "Videoclip salvat în Galerie → Movies/TextToAIVideo."
-                                Toast.makeText(context, "Videoclip MP4 salvat în telefon.", Toast.LENGTH_LONG).show()
-                            },
+                        val intent = Intent(context, ProjectProcessingService::class.java).apply {
+                            action = ProjectProcessingService.ACTION_EXPORT_MP4
+                            putStringArrayListExtra(ProjectProcessingService.EXTRA_IMAGE_URIS, ArrayList(imageUris.map { it.toString() }))
+                            putExtra(ProjectProcessingService.EXTRA_SECONDS_PER_IMAGE, secondsPerImage)
+                        }
+                        runCatching { ContextCompat.startForegroundService(context, intent) }
+                            .onSuccess {
+                                isExporting = true
+                                exportStatus = "Exportul MP4 continuă în fundal."
+                            }
+                            .onFailure { exportStatus = "Nu s-a putut porni exportul în fundal: " + it.message.orEmpty() }
+                    }
+                },
+
                             onError = { error ->
                                 isExporting = false
                                 exportStatus = error
