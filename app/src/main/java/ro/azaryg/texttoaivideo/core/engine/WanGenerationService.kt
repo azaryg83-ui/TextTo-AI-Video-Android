@@ -86,7 +86,7 @@ class WanGenerationService : Service() {
                 val outputs = mutableListOf<String>()
                 var allSucceeded = true
                 var finalStatus = "Producția s-a încheiat."
-                prompts.forEachIndexed { index, scenePrompt ->
+                for ((index, scenePrompt) in prompts.withIndex()) {
                     if (stopRequested) throw CancellationException("Generation stopped by user")
                     val prefix = if (prompts.size > 1) "Scena ${index + 1}/${prompts.size}: " else ""
                     val currentLogs = readLogs().toMutableList()
