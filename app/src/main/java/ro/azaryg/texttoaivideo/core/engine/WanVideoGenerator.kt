@@ -2,6 +2,11 @@ package ro.azaryg.texttoaivideo.core.engine
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.Process
 import android.os.Debug
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,6 +69,10 @@ object WanVideoGenerator {
         }
         val output = File(outputDir, "wan_${System.currentTimeMillis()}.avi")
         val logFile = File(app.cacheDir, "wan-generation.log")
+        val telemetryDir = File(app.filesDir, "diagnostics")
+        telemetryDir.mkdirs()
+        val telemetryFile = File(telemetryDir, "wan-last-run.csv")
+        telemetryFile.writeText("elapsed_seconds,available_ram_mb,process_pss_mb,cpu_time_ms,battery_celsius,thermal_status\\n")
 
         // Release reclaimable app memory immediately before native inference.
         // This does not guarantee enough RAM; Android may still reclaim memory under pressure.
@@ -116,16 +125,33 @@ object WanVideoGenerator {
                 .redirectOutput(logFile)
                 .start()
 
-            val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(PROCESS_TIMEOUT_MINUTES)
+            val startedAt = System.nanoTime()
+            val deadline = startedAt + TimeUnit.MINUTES.toNanos(PROCESS_TIMEOUT_MINUTES)
             var lastLength = 0L
+            var lastTelemetryAt = 0L
+            var lastStatusAt = 0L
             while (process.isAlive && System.nanoTime() < deadline) {
                 if (logFile.isFile && logFile.length() != lastLength) {
                     lastLength = logFile.length()
                     val tail = readBoundedTail(logFile, LOG_TAIL_BYTES)
                     if (tail.isNotBlank()) onLog(tail.lineSequence().takeLast(8).joinToString("\n"))
                 }
+                val nowNanos = System.nanoTime()
                 val liveMemory = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
                 val liveAvailableMb = liveMemory.availMem / (1024L * 1024L)
+                if (nowNanos - lastTelemetryAt >= TimeUnit.SECONDS.toNanos(5)) {
+                    val elapsedSeconds = TimeUnit.NANOSECONDS.toMillis(nowNanos - startedAt) / 1000.0
+                    val pssMb = Debug.getPss() / 1024
+                    val cpuTimeMs = Process.getElapsedCpuTime()
+                    val batteryTemp = readBatteryTemperatureC(app)
+                    val thermal = readThermalStatus(app)
+                    telemetryFile.appendText("$elapsedSeconds,$liveAvailableMb,$pssMb,$cpuTimeMs,${batteryTemp ?: ""},$thermal\\n")
+                    lastTelemetryAt = nowNanos
+                    if (nowNanos - lastStatusAt >= TimeUnit.SECONDS.toNanos(15)) {
+                        onLog("Monitorizare: RAM liber ${liveAvailableMb} MB; memorie proces ${pssMb} MB; CPU proces ${cpuTimeMs} ms; baterie ${batteryTemp?.let { "$it °C" } ?: "indisponibil"}; stare termică $thermal.")
+                        lastStatusAt = nowNanos
+                    }
+                }
                 if (liveMemory.lowMemory || liveAvailableMb < MIN_RUNTIME_RAM_MB) {
                     onLog("Protecție activată: RAM disponibilă a scăzut la ${liveAvailableMb} MB. Oprirea generării pentru a lăsa Android să recupereze memoria.")
                     process.destroy()
@@ -153,6 +179,27 @@ object WanVideoGenerator {
             WanGenerationResult(false, null, null, "Eroare la pornirea generării: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
         } finally {
             logFile.delete()
+        }
+    }
+
+    private fun readBatteryTemperatureC(context: Context): Double? = runCatching {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        if (tenths == Int.MIN_VALUE || tenths <= 0) null else tenths / 10.0
+    }.getOrNull()
+
+    private fun readThermalStatus(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "unsupported"
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return when (power.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> "none"
+            PowerManager.THERMAL_STATUS_LIGHT -> "light"
+            PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
+            PowerManager.THERMAL_STATUS_SEVERE -> "severe"
+            PowerManager.THERMAL_STATUS_CRITICAL -> "critical"
+            PowerManager.THERMAL_STATUS_EMERGENCY -> "emergency"
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "shutdown"
+            else -> "unknown"
         }
     }
 
