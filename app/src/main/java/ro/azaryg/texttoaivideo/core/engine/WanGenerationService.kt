@@ -54,7 +54,10 @@ class WanGenerationService : Service() {
         stopRequested = false
         val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val restoredPrompt = if (intent == null) preferences.getString(KEY_PROMPT, "").orEmpty() else ""
-        val prompt = (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt).trim()
+        val batchPrompts = intent?.getStringArrayListExtra(EXTRA_PROMPTS)
+            ?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+        val prompt = (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt)
+            .trim().ifBlank { batchPrompts.firstOrNull().orEmpty() }
         if (prompt.isBlank()) {
             persist(active = false, status = "Generarea nu poate fi reluată: promptul nu este disponibil.")
             preferences.edit().remove(KEY_PROMPT).apply()
