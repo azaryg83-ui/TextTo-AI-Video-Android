@@ -24,8 +24,12 @@ test "$ACTUAL" = "$PIN" || { echo "Unexpected stable-diffusion.cpp commit: $ACTU
 # Apply the Android memory-safety patch now that the pinned upstream baseline builds.
 # It enables segmented graph execution on CPU-backed parameter paths and extends
 # quantized row-gather support required by the mobile Q4 model.
-git -C "$SOURCE" apply --check "$PATCH"
-git -C "$SOURCE" apply "$PATCH"
+if git -C "$SOURCE" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+  echo "Android memory-safety patch already present in restored source cache."
+else
+  git -C "$SOURCE" apply --check "$PATCH"
+  git -C "$SOURCE" apply "$PATCH"
+fi
 
 VULKAN_HEADERS="$WORK/Vulkan-Headers"
 if [ ! -d "$VULKAN_HEADERS/.git" ]; then
