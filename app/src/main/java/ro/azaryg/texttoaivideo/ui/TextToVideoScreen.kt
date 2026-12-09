@@ -151,21 +151,22 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                             if (selectedTab != EditorTab.TEXT) {
                                 selectedTab = EditorTab.TEXT
                                 message = "Ai revenit la pagina textului."
-                            } else {
-                                onExitEditor()
-                            }
-                        }) { Text("‹ Înapoi") }
-                        Column(modifier = Modifier.padding(start = 8.dp)) {
-                            Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
+                            } else { onExitEditor() }
+                        }) { Text("‹ Înapoi", maxLines = 1, softWrap = false) }
+                        Column(
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("Text to AI Video", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
                             Text(
                                 if (advancedEditing) "Editare avansată" else "Flux automat",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
-                        Spacer(Modifier.weight(1f))
                         if (!advancedEditing && selectedTab != EditorTab.TEXT) {
-                            TextButton(onClick = {
+                            androidx.compose.material3.TextButton(onClick = {
                                 selectedTab = when (selectedTab) {
                                     EditorTab.SCENES -> EditorTab.MEDIA
                                     EditorTab.MEDIA -> EditorTab.AI_VIDEO
@@ -173,8 +174,8 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                                     EditorTab.MODELS -> EditorTab.TEXT
                                     EditorTab.TEXT -> EditorTab.TEXT
                                 }
-                            }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›") }
-                        }
+                            }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›", maxLines = 1, softWrap = false) }
+                        } else { Spacer(Modifier.width(8.dp)) }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
