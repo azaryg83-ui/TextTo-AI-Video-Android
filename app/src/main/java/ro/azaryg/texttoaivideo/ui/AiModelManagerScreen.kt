@@ -40,6 +40,8 @@ import ro.azaryg.texttoaivideo.core.device.NativeVulkanInfo
 import ro.azaryg.texttoaivideo.core.device.NativeVulkanProbe
 import ro.azaryg.texttoaivideo.core.engine.WanModelDownloadProgress
 import ro.azaryg.texttoaivideo.core.engine.WanModelFileSpec
+import ro.azaryg.texttoaivideo.core.engine.ImageModelInstaller
+import ro.azaryg.texttoaivideo.core.engine.ImageModelProgress
 import ro.azaryg.texttoaivideo.core.engine.WanModelInstaller
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackStatus
@@ -71,6 +73,9 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     var vulkanDiagnostic by remember { mutableStateOf<NativeVulkanInfo?>(null) }
     var diagnosticRunning by remember { mutableStateOf(false) }
     var pageMessage by remember { mutableStateOf("Modelele sunt păstrate în spațiul privat al aplicației.") }
+    var imageModelInstalled by remember { mutableStateOf(ImageModelInstaller.isInstalled(context)) }
+    var imageModelProgress by remember { mutableStateOf(ImageModelProgress(0L, ImageModelInstaller.ARCHIVE_BYTES, "Modelul de imagini nu este instalat.")) }
+    var imageModelJob by remember { mutableStateOf<Job?>(null) }
     var showDelete by remember { mutableStateOf<WanModelFileSpec?>(null) }
 
     fun refreshFiles() {
@@ -198,6 +203,39 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
         }
 
         Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Generator local de imagini · Stable Diffusion 1.5", style = MaterialTheme.typography.titleMedium)
+                Text("Generează imagini din descrierile scenelor direct pe telefon. După instalarea modelului, inferența funcționează offline, fără API sau abonament.")
+                Text("Pachet extern: aproximativ 2,07 GB descărcare; necesită minimum 5,5 GB spațiu liber pentru instalare. Licență CreativeML OpenRAIL-M.")
+                Text("Spațiu liber: ${formatBytes(ImageModelInstaller.availableBytes(context))}", style = MaterialTheme.typography.labelLarge)
+                Text(if (imageModelInstalled) "Model instalat și structură verificată." else imageModelProgress.status, style = MaterialTheme.typography.bodySmall)
+                if (imageModelJob?.isActive == true || imageModelProgress.downloadedBytes > 0L) {
+                    LinearProgressIndicator(progress = { imageModelProgress.fraction }, modifier = Modifier.fillMaxWidth())
+                    Text("${formatBytes(imageModelProgress.downloadedBytes)} / ${formatBytes(imageModelProgress.totalBytes)} · ${(imageModelProgress.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                }
+                Button(
+                    onClick = { installImageModel() },
+                    enabled = !imageModelInstalled && imageModelJob?.isActive != true,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (imageModelInstalled) "Model instalat" else if (imageModelJob?.isActive == true) "Se instalează…" else "Descarcă și instalează modelul de imagini") }
+                if (imageModelJob?.isActive == true) {
+                    OutlinedButton(onClick = { imageModelJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Oprește descărcarea") }
+                }
+                Text("Pachetul modelului nu este inclus în APK și se descarcă doar la apăsarea butonului.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Pachetul Wan 2.1 · Q4 calibrat"        Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
