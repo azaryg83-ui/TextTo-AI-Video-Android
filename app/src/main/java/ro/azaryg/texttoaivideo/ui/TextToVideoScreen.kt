@@ -187,9 +187,9 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             val output = state.getString(ProjectProcessingService.KEY_OUTPUT, "").orEmpty()
             val updatedAt = state.getLong(ProjectProcessingService.KEY_UPDATED, 0L)
             val imageTaskStale = active && type == "images" && updatedAt > 0L &&
-                System.currentTimeMillis() - updatedAt > 10L * 60L * 1000L
+                System.currentTimeMillis() - updatedAt > 12L * 60L * 1000L
             if (imageTaskStale) {
-                val diagnostic = "Generarea imaginilor nu a mai raportat progres de 10 minute. Serviciul s-a oprit sau motorul MediaPipe s-a blocat."
+                val diagnostic = "Generarea imaginilor nu a mai raportat progres de 12 minute. Motorul MediaPipe poate fi blocat; serviciul izolat va fi repornit."
                 state.edit()
                     .putBoolean(ProjectProcessingService.KEY_ACTIVE, false)
                     .putString(ProjectProcessingService.KEY_STATUS, diagnostic)
@@ -356,6 +356,11 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 isGeneratingImages = isGeneratingImages,
                 imageGenerationStatus = imageGenerationStatus,
                 imageGenerationProgress = imageGenerationProgress,
+                onStopImageGeneration = {
+                    runCatching {
+                        context.startService(Intent(context, ProjectProcessingService::class.java).setAction(ProjectProcessingService.ACTION_STOP))
+                    }.onFailure { imageGenerationStatus = "Nu s-a putut opri motorul: ${it.message.orEmpty()}" }
+                },
                 onGenerateImages = {
                     if (!isGeneratingImages && scenes.isNotEmpty()) {
                         val selectedScenes = scenes.take(ImageSequenceExporter.MAX_IMAGES)
@@ -563,6 +568,7 @@ private fun MediaContent(
     imageGenerationStatus: String,
     imageGenerationProgress: SceneImageProgress?,
     onGenerateImages: () -> Unit,
+    onStopImageGeneration: () -> Unit,
     onAddImages: () -> Unit,
     onRemoveImage: (Uri) -> Unit,
     onDurationChange: (Int) -> Unit,
@@ -598,6 +604,11 @@ private fun MediaContent(
                     enabled = scenes.isNotEmpty() && !isGeneratingImages && !isExporting,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isGeneratingImages) "Se generează imagini…" else "Generează imagini AI din scene") }
+                if (isGeneratingImages) {
+                    OutlinedButton(onClick = onStopImageGeneration, modifier = Modifier.fillMaxWidth()) {
+                        Text("Oprește generarea imaginilor")
+                    }
+                }
                 if (!ImageModelInstaller.isInstalled(LocalContext.current)) {
                     Text("Modelele AI se gestionează din Setări → Modele AI.", style = MaterialTheme.typography.bodySmall)
                 }
