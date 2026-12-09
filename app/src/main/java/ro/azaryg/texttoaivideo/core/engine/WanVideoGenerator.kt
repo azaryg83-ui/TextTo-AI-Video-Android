@@ -27,6 +27,18 @@ data class WanGenerationResult(
  * Model files are never downloaded implicitly and the process is always bounded.
  */
 object WanVideoGenerator {
+    @Volatile private var activeProcess: java.lang.Process? = null
+
+    /** Immediately terminates the native Wan CLI process when the user presses STOP. */
+    fun stopActiveProcess(): Boolean {
+        val running = activeProcess ?: return false
+        return runCatching {
+            running.destroyForcibly()
+            running.waitFor(3, TimeUnit.SECONDS)
+            true
+        }.getOrDefault(false)
+    }
+
     private const val MODEL_DIRECTORY = "models/wan21-t2v-1.3b"
     private const val PROCESS_TIMEOUT_MINUTES = 45L
     private const val MIN_START_RAM_MB = 1_800L
@@ -118,13 +130,14 @@ object WanVideoGenerator {
 
         var process: java.lang.Process? = null
         try {
-            onLog("Pornesc Wan 1.3B la 256×256 și 9 cadre: 2 fire CPU, buget Vulkan 0,5 GiB, offload CPU, mmap, streaming pe straturi și VAE tiles 16×16. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
+            onLog("Pornesc Wan 1.3B la 256×256 și 9 cadre: 2 fire CPU, buget Vulkan 0,35 GiB, offload CPU, mmap, streaming pe straturi și VAE tiles 16×16. Pe telefon poate dura mult; dacă memoria nu ajunge, motorul va raporta eroarea în jurnal.")
             logFile.delete()
             process = ProcessBuilder(args)
                 .directory(modelDir)
                 .redirectErrorStream(true)
                 .redirectOutput(logFile)
                 .start()
+            activeProcess = process
 
             val startedAt = System.nanoTime()
             val deadline = startedAt + TimeUnit.MINUTES.toNanos(PROCESS_TIMEOUT_MINUTES)
@@ -179,6 +192,7 @@ object WanVideoGenerator {
             process?.destroyForcibly()
             WanGenerationResult(false, null, null, "Eroare la pornirea generării: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
         } finally {
+            if (activeProcess === process) activeProcess = null
             logFile.delete()
         }
     }
