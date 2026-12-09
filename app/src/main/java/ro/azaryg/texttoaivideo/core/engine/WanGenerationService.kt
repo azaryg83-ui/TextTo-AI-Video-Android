@@ -40,10 +40,12 @@ class WanGenerationService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopRequested = true
+                // Native inference does not observe coroutine cancellation while blocked in JNI.
+                val nativeStopped = WanVideoGenerator.stopActiveProcess()
                 generationJob?.cancel(CancellationException("Generation stopped by user"))
                 persist(
                     active = false,
-                    status = "Serviciul a primit comanda STOP. Sursa comenzii trebuie verificată (butonul aplicației sau notificarea Android).",
+                    status = if (nativeStopped) "Generarea a fost oprită de utilizator. Procesul nativ Wan a fost terminat." else "Generarea a fost oprită de utilizator. Nu exista un proces Wan activ.",
                     logs = readLogs() + "Comandă ACTION_STOP recepționată la ${System.currentTimeMillis()}."
                 )
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
@@ -51,7 +53,8 @@ class WanGenerationService : Service() {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
-            ACTION_START, null -> Unit
+            ACTION_START -> Unit
+            null -> return START_NOT_STICKY
             else -> return START_NOT_STICKY
         }
 
@@ -196,10 +199,12 @@ class WanGenerationService : Service() {
                 stopSelf()
             }
         }
-        return START_STICKY
+        // Prevent Android from recreating an old generation after the user stopped it.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        WanVideoGenerator.stopActiveProcess()
         generationJob?.cancel()
         releaseWakeLock()
         serviceScope.cancel()
