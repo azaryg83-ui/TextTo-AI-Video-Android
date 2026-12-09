@@ -53,6 +53,7 @@ import ro.azaryg.texttoaivideo.core.engine.ImageModelInstaller
 import ro.azaryg.texttoaivideo.core.engine.LocalSceneImageGenerator
 import ro.azaryg.texttoaivideo.core.engine.SceneImageProgress
 import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
+import ro.azaryg.texttoaivideo.core.engine.WanModelInstaller
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbe
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbeResult
@@ -652,9 +653,12 @@ private fun AiVideoGenerationContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var generatingVideo by remember { mutableStateOf(false) }
+    var checkingModels by remember { mutableStateOf(false) }
     var generationStatus by remember { mutableStateOf<String?>(null) }
     var generationLogs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var missingModelNames by remember { mutableStateOf<List<String>>(emptyList()) }
     val generationPreferences = remember {
         context.getSharedPreferences(WanGenerationService.PREFS_NAME, Context.MODE_PRIVATE)
     }
@@ -689,32 +693,63 @@ private fun AiVideoGenerationContent(
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Scenele proiectului", style = MaterialTheme.typography.titleMedium)
                     Text("Scene pregătite: ${scenes.size}", style = MaterialTheme.typography.labelLarge)
-                    Text("Clipurile vor fi generate în ordinea scenelor. Managerul modelelor AI se află separat în Setări.", style = MaterialTheme.typography.bodySmall)
+                    Text("Înainte de generare, aplicația verifică toate cele trei fișiere Wan instalate local.", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = {
-                            if (!generatingVideo && scenes.isNotEmpty()) {
-                                generationLogs = emptyList()
-                                generationStatus = "Se pornește generarea pentru ${scenes.size} scene…"
-                                generatingVideo = true
-                                val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
-                                    action = WanGenerationService.ACTION_START
-                                    putStringArrayListExtra(
-                                        WanGenerationService.EXTRA_PROMPTS,
-                                        ArrayList(scenes.map { it.sourceText.trim() }.filter { it.isNotBlank() })
-                                    )
-                                }
-                                try {
-                                    ContextCompat.startForegroundService(context, serviceIntent)
-                                } catch (error: Exception) {
-                                    generatingVideo = false
-                                    generationStatus = "Serviciul nu a putut porni: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                            if (!generatingVideo && !checkingModels && scenes.isNotEmpty()) {
+                                checkingModels = true
+                                generationStatus = "Se verifică modelele Wan instalate…"
+                                missingModelNames = emptyList()
+                                scope.launch {
+                                    try {
+                                        val states = withContext(Dispatchers.IO) {
+                                            WanModelInstaller.inspect(context.applicationContext)
+                                        }
+                                        val missing = states.filterNot { it.installed }
+                                        missingModelNames = missing.map { it.spec.title }
+                                        if (missing.isNotEmpty()) {
+                                            generationStatus = "Generarea nu a pornit. Lipsesc ${missing.size} componente Wan. Deschide Managerul modelelor AI din Setări și instalează-le."
+                                        } else {
+                                            generationLogs = emptyList()
+                                            generationStatus = "Toate cele trei fișiere Wan sunt prezente. Se pornește serviciul…"
+                                            val serviceIntent = Intent(context, WanGenerationService::class.java).apply {
+                                                action = WanGenerationService.ACTION_START
+                                                putStringArrayListExtra(
+                                                    WanGenerationService.EXTRA_PROMPTS,
+                                                    ArrayList(scenes.map { it.sourceText.trim() }.filter { it.isNotBlank() })
+                                                )
+                                            }
+                                            ContextCompat.startForegroundService(context, serviceIntent)
+                                            generatingVideo = true
+                                        }
+                                    } catch (error: Exception) {
+                                        generatingVideo = false
+                                        generationStatus = "Verificarea modelelor a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                                    } finally {
+                                        checkingModels = false
+                                    }
                                 }
                             }
                         },
-                        enabled = !generatingVideo && scenes.isNotEmpty(),
+                        enabled = !generatingVideo && !checkingModels && scenes.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (generatingVideo) "Se generează clipurile…" else "Generează videoclipurile scenelor") }
+                    ) {
+                        Text(
+                            when {
+                                checkingModels -> "Se verifică modelele…"
+                                generatingVideo -> "Se generează clipurile…"
+                                else -> "Verifică modelele și generează"
+                            }
+                        )
+                    }
                     if (scenes.isEmpty()) Text("Nu există scene. Revino la scenariu și pregătește scenele înainte de generare.")
+                    if (missingModelNames.isNotEmpty()) {
+                        Text("Componente care lipsesc:", style = MaterialTheme.typography.labelLarge)
+                        missingModelNames.forEach { name ->
+                            Text("• $name", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Generarea este blocată până când instalarea este completă.", style = MaterialTheme.typography.bodySmall)
+                    }
                     if (generatingVideo) {
                         OutlinedButton(onClick = {
                             context.startService(Intent(context, WanGenerationService::class.java).setAction(WanGenerationService.ACTION_STOP))

@@ -51,6 +51,17 @@ class WanGenerationService : Service() {
         }
 
         if (generationJob?.isActive == true) return START_STICKY
+        val missingModels = WanModelInstaller.inspect(applicationContext).filterNot { it.installed }
+        if (missingModels.isNotEmpty()) {
+            val names = missingModels.joinToString(", ") { it.spec.title }
+            persist(
+                active = false,
+                status = "Generarea a fost blocată: lipsesc modele Wan. Instalează din Managerul modelelor AI: $names",
+                logs = listOf("Nu s-a pornit inferența. Fișierele necesare nu sunt instalate.")
+            )
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         stopRequested = false
         val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val restoredPrompt = if (intent == null) preferences.getString(KEY_PROMPT, "").orEmpty() else ""
