@@ -99,6 +99,31 @@ class WanGenerationService : Service() {
         acquireWakeLock()
         generationJob = serviceScope.launch {
             try {
+                val startupLogs = mutableListOf<String>()
+                persist(active = true, status = "Etapa 1/3: verific executabilul Wan Vulkan…", logs = startupLogs)
+                updateNotification("Etapa 1/3: verific executabilul Wan Vulkan…")
+                val engineCheck = WanEngineRunner.check(applicationContext)
+                startupLogs.add(engineCheck.details)
+                if (!engineCheck.available) {
+                    throw IllegalStateException("Executabilul Wan nu a trecut testul de pornire. ${engineCheck.details}")
+                }
+
+                persist(active = true, status = "Etapa 2/3: verific fișierele modelului și memoria…", logs = startupLogs)
+                updateNotification("Etapa 2/3: verific fișierele modelului și memoria…")
+                val packStatus = WanModelPackPreflight.inspect(applicationContext)
+                startupLogs.add(packStatus.summary)
+                packStatus.components.forEach { component ->
+                    startupLogs.add("${component.label}: ${component.fileName ?: "fișier negăsit"} · ${if (component.present && !component.ambiguous) "OK" else "NEVALID"}")
+                }
+                if (packStatus.components.any { !it.present || it.ambiguous }) {
+                    throw IllegalStateException("Pachetul Wan nu corespunde fișierelor așteptate. ${packStatus.summary}")
+                }
+                if (packStatus.lowMemory || packStatus.availableRamMb < 2_500L) {
+                    throw IllegalStateException("Memorie RAM insuficientă înainte de inferență: ${packStatus.availableRamMb} MB disponibili.")
+                }
+
+                persist(active = true, status = "Etapa 3/3: pornesc inferența Wan…", logs = startupLogs)
+                updateNotification("Etapa 3/3: pornesc inferența Wan…")
                 val outputs = mutableListOf<String>()
                 var allSucceeded = true
                 var finalStatus = "Producția s-a încheiat."
