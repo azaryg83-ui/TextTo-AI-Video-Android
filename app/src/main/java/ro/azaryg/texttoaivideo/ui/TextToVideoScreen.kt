@@ -185,7 +185,21 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             val type = state.getString(ProjectProcessingService.KEY_TYPE, "").orEmpty()
             val progress = state.getFloat(ProjectProcessingService.KEY_PROGRESS, 0f)
             val output = state.getString(ProjectProcessingService.KEY_OUTPUT, "").orEmpty()
-            isGeneratingImages = active && type == "images"
+            val updatedAt = state.getLong(ProjectProcessingService.KEY_UPDATED, 0L)
+            val imageTaskStale = active && type == "images" && updatedAt > 0L &&
+                System.currentTimeMillis() - updatedAt > 10L * 60L * 1000L
+            if (imageTaskStale) {
+                val diagnostic = "Generarea imaginilor nu a mai raportat progres de 10 minute. Serviciul s-a oprit sau motorul MediaPipe s-a blocat."
+                state.edit()
+                    .putBoolean(ProjectProcessingService.KEY_ACTIVE, false)
+                    .putString(ProjectProcessingService.KEY_STATUS, diagnostic)
+                    .putLong(ProjectProcessingService.KEY_UPDATED, System.currentTimeMillis())
+                    .apply()
+                isGeneratingImages = false
+                imageGenerationStatus = diagnostic
+            } else {
+                isGeneratingImages = active && type == "images"
+            }
             isExporting = active && type == "export"
             if (type == "images" && output.isNotBlank() && output != lastProcessingOutput) {
                 val generated = output.lineSequence().filter { it.isNotBlank() }.map(Uri::parse).toList()
