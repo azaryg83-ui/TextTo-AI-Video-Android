@@ -43,7 +43,7 @@ class WanGenerationService : Service() {
                 stopRequested = true
                 generationJob?.cancel(CancellationException("Generation stopped by user"))
                 persist(active = false, status = "Generarea a fost oprită de utilizator.")
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf(startId)
                 return START_NOT_STICKY
@@ -67,18 +67,23 @@ class WanGenerationService : Service() {
         stopRequested = false
         val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val restoredPrompt = if (intent == null) preferences.getString(KEY_PROMPT, "").orEmpty() else ""
+        val restoredPrompts = if (intent == null) preferences.getString(KEY_PROMPTS, "").orEmpty()
+            .lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList() else emptyList()
         val batchPrompts = intent?.getStringArrayListExtra(EXTRA_PROMPTS)
             ?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+        val prompts = batchPrompts.ifEmpty { restoredPrompts }.ifEmpty {
+            (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt).trim().takeIf { it.isNotBlank() }?.let(::listOf).orEmpty()
+        }
         val prompt = (intent?.getStringExtra(EXTRA_PROMPT) ?: restoredPrompt)
-            .trim().ifBlank { batchPrompts.firstOrNull().orEmpty() }
+            .trim().ifBlank { prompts.firstOrNull().orEmpty() }
         if (prompt.isBlank()) {
             persist(active = false, status = "Generarea nu poate fi reluată: promptul nu este disponibil.")
-            preferences.edit().remove(KEY_PROMPT).apply()
+            preferences.edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
-        preferences.edit().putString(KEY_PROMPT, prompt).apply()
+        preferences.edit().putString(KEY_PROMPT, prompt).putString(KEY_PROMPTS, prompts.joinToString("\n")).apply()
         persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
         ServiceCompat.startForeground(
             this,
@@ -94,9 +99,6 @@ class WanGenerationService : Service() {
         acquireWakeLock()
         generationJob = serviceScope.launch {
             try {
-                val prompts = intent?.getStringArrayListExtra(EXTRA_PROMPTS)
-                    ?.map { it.trim() }?.filter { it.isNotBlank() }
-                    .orEmpty().ifEmpty { listOf(prompt) }
                 val outputs = mutableListOf<String>()
                 var allSucceeded = true
                 var finalStatus = "Producția s-a încheiat."
@@ -271,6 +273,7 @@ class WanGenerationService : Service() {
         const val KEY_SUCCESS = "success"
         const val KEY_OUTPUT = "output"
         const val KEY_PROMPT = "prompt"
+        const val KEY_PROMPTS = "prompts"
         const val KEY_UPDATED_AT = "updated_at"
 
         private const val CHANNEL_ID = "wan_generation"
