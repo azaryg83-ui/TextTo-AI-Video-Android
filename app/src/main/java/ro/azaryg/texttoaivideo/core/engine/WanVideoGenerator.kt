@@ -113,9 +113,9 @@ object WanVideoGenerator {
             "-W", "256",
             "-H", "256",
             // Restrict CPU parallelism and the Vulkan graph working set for shared-memory mobile GPUs.
-            "--threads", "2",
+            "--threads", "1",
             "--offload-to-cpu",
-            "--max-vram", "0.35",
+            "--max-vram", "0.25",
             "--stream-layers",
             "--mmap",
             "--diffusion-fa",
