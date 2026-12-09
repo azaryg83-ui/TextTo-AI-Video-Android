@@ -70,6 +70,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     var sourceText by remember { mutableStateOf(preferences.getString(DRAFT_KEY, "") ?: "") }
     var scenes by remember { mutableStateOf<List<Scene>>(emptyList()) }
     var selectedTab by remember { mutableStateOf(EditorTab.TEXT) }
+    var advancedEditing by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Introdu textul pentru a pregăti scenele.") }
     var imageUris by remember {
@@ -145,16 +146,31 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                     Column(modifier = Modifier.padding(start = 8.dp)) {
                         Text("Text to AI Video", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Studio de creare video",
+                            if (advancedEditing) "Editare avansată" else "Flux automat",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { advancedEditing = !advancedEditing }) {
+                        Text(if (advancedEditing) "Automat" else "Avansat")
+                    }
+                    if (!advancedEditing && selectedTab != EditorTab.TEXT) {
+                        TextButton(onClick = {
+                            selectedTab = when (selectedTab) {
+                                EditorTab.SCENES -> EditorTab.MEDIA
+                                EditorTab.MEDIA -> EditorTab.AI_VIDEO
+                                EditorTab.AI_VIDEO -> EditorTab.MODELS
+                                EditorTab.MODELS -> EditorTab.TEXT
+                                EditorTab.TEXT -> EditorTab.TEXT
+                            }
+                        }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›") }
                     }
                 }
             }
         },
         bottomBar = {
-            NavigationBar {
+            if (advancedEditing) NavigationBar {
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.TEXT,
                     onClick = { selectedTab = EditorTab.TEXT },
