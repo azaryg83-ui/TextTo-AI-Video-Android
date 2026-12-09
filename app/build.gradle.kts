@@ -15,8 +15,8 @@ android {
         applicationId = "ro.azaryg.texttoaivideo"
         minSdk = 26
         targetSdk = 37
-        versionCode = 32
-        versionName = "0.1.0-alpha32"
+        versionCode = 33
+        versionName = "0.1.0-alpha33"
         ndkVersion = "27.1.12297006"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

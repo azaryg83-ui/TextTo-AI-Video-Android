@@ -76,6 +76,21 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
     var sourceText by remember { mutableStateOf(preferences.getString(DRAFT_KEY, "") ?: "") }
     var scenes by remember { mutableStateOf<List<Scene>>(emptyList()) }
     var selectedTab by remember { mutableStateOf(EditorTab.TEXT) }
+    val tabHistory = remember { mutableStateListOf(EditorTab.TEXT) }
+    fun navigateToTab(tab: EditorTab) {
+        if (tabHistory.lastOrNull() != tab) {
+            tabHistory.add(tab)
+            selectedTab = tab
+        }
+    }
+    fun goBackTab() {
+        if (tabHistory.size > 1) {
+            tabHistory.removeAt(tabHistory.lastIndex)
+            selectedTab = tabHistory.last()
+        } else {
+            onExitEditor()
+        }
+    }
     var advancedEditing by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Introdu textul pentru a pregăti scenele.") }
@@ -132,9 +147,9 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
         }
     }
 
-    BackHandler(enabled = selectedTab != EditorTab.TEXT) {
-        selectedTab = EditorTab.TEXT
-        message = "Ai revenit la editor."
+    BackHandler {
+        goBackTab()
+        message = "Ai revenit la pagina anterioară."
     }
 
     Scaffold(
@@ -149,10 +164,8 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         androidx.compose.material3.TextButton(onClick = {
-                            if (selectedTab != EditorTab.TEXT) {
-                                selectedTab = EditorTab.TEXT
-                                message = "Ai revenit la pagina textului."
-                            } else { onExitEditor() }
+                            goBackTab()
+                            message = "Ai revenit la pagina anterioară."
                         }) { Text("‹ Înapoi", maxLines = 1, softWrap = false) }
                         Column(
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
@@ -166,16 +179,14 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                                 maxLines = 1
                             )
                         }
-                        if (!advancedEditing && selectedTab != EditorTab.TEXT) {
+                        if (!advancedEditing && (selectedTab == EditorTab.SCENES || selectedTab == EditorTab.MEDIA)) {
                             androidx.compose.material3.TextButton(onClick = {
-                                selectedTab = when (selectedTab) {
-                                    EditorTab.SCENES -> EditorTab.MEDIA
-                                    EditorTab.MEDIA -> EditorTab.AI_VIDEO
-                                    EditorTab.AI_VIDEO -> EditorTab.MODELS
-                                    EditorTab.MODELS -> EditorTab.TEXT
-                                    EditorTab.TEXT -> EditorTab.TEXT
+                                when (selectedTab) {
+                                    EditorTab.SCENES -> navigateToTab(EditorTab.MEDIA)
+                                    EditorTab.MEDIA -> navigateToTab(EditorTab.AI_VIDEO)
+                                    else -> Unit
                                 }
-                            }) { Text(if (selectedTab == EditorTab.MODELS) "Text" else "Continuă ›", maxLines = 1, softWrap = false) }
+                            }) { Text("Continuă ›", maxLines = 1, softWrap = false) }
                         } else { Spacer(Modifier.width(8.dp)) }
                     }
                     Row(
@@ -209,32 +220,32 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             if (advancedEditing) NavigationBar {
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.TEXT,
-                    onClick = { selectedTab = EditorTab.TEXT },
+                    onClick = { navigateToTab(EditorTab.TEXT) },
                     icon = { Text("T", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Text") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.SCENES,
-                    onClick = { if (scenes.isNotEmpty()) selectedTab = EditorTab.SCENES },
+                    onClick = { if (scenes.isNotEmpty()) navigateToTab(EditorTab.SCENES) },
                     enabled = scenes.isNotEmpty(),
                     icon = { Text("S", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Scene") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.MEDIA,
-                    onClick = { selectedTab = EditorTab.MEDIA },
+                    onClick = { navigateToTab(EditorTab.MEDIA) },
                     icon = { Text("M", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Media") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.AI_VIDEO,
-                    onClick = { selectedTab = EditorTab.AI_VIDEO },
+                    onClick = { navigateToTab(EditorTab.AI_VIDEO) },
                     icon = { Text("AI", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("AI Video") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == EditorTab.MODELS,
-                    onClick = { selectedTab = EditorTab.MODELS },
+                    onClick = { navigateToTab(EditorTab.MODELS) },
                     icon = { Text("↓", style = MaterialTheme.typography.titleMedium) },
                     label = { Text("Modele") }
                 )
@@ -248,7 +259,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                 message = message,
                 onAnalyze = {
                     scenes = segmenter.segment(sourceText)
-                    selectedTab = if (scenes.isNotEmpty()) EditorTab.SCENES else EditorTab.TEXT
+                    if (scenes.isNotEmpty()) navigateToTab(EditorTab.SCENES)
                     message = if (scenes.isEmpty()) {
                         "Adaugă text înainte de analiză."
                     } else {
@@ -266,7 +277,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             EditorTab.SCENES -> ScenesContent(
                 scenes = scenes,
                 onContinue = {
-                    selectedTab = EditorTab.MEDIA
+                    navigateToTab(EditorTab.MEDIA)
                     message = "Scenele sunt pregătite. Următorul pas este pregătirea imaginilor."
                 },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
@@ -304,7 +315,7 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                         }
                     }
                 },
-                onOpenModels = { selectedTab = EditorTab.MODELS },
+                onOpenModels = { navigateToTab(EditorTab.MODELS) },
                 onAddImages = { imagePicker.launch(arrayOf("image/*")) },
                 onRemoveImage = { uri ->
                     imageUris = imageUris.filterNot { it == uri }
@@ -362,6 +373,8 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                     sourceText = ""
                     scenes = emptyList()
                     selectedTab = EditorTab.TEXT
+                    tabHistory.clear()
+                    tabHistory.add(EditorTab.TEXT)
                     preferences.edit().remove(DRAFT_KEY).apply()
                     message = "Textul a fost șters."
                     showClearConfirmation = false

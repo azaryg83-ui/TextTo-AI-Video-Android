@@ -29,6 +29,21 @@ fun AppHomeScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("text_to_video_draft", Context.MODE_PRIVATE) }
     var page by remember { mutableStateOf(Page.HOME) }
+    val pageHistory = remember { mutableStateListOf(Page.HOME) }
+    fun navigatePage(next: Page) {
+        if (pageHistory.lastOrNull() != next) {
+            pageHistory.add(next)
+            page = next
+        }
+    }
+    fun goBackPage() {
+        if (pageHistory.size > 1) {
+            pageHistory.removeAt(pageHistory.lastIndex)
+            page = pageHistory.last()
+        } else {
+            navigatePage(Page.HOME)
+        }
+    }
     var projectName by remember { mutableStateOf("Proiect nou") }
     var script by remember { mutableStateOf("") }
     var voiceUri by remember { mutableStateOf("") }
@@ -59,7 +74,7 @@ fun AppHomeScreen() {
     }
     fun openEditor() {
         prefs.edit().putString("source_text", script).putString("voiceover_uri", voiceUri).apply()
-        page = Page.EDITOR
+        navigatePage(Page.EDITOR)
     }
     val settings = listOf(
         SettingItem(Page.MODELS, "AI Models", "Instalare, verificare și administrare modele AI", "◈"),
@@ -72,15 +87,7 @@ fun AppHomeScreen() {
         SettingItem(Page.ABOUT, "About", "Versiune și informații aplicație", "ⓘ")
     )
     BackHandler(enabled = page != Page.HOME) {
-        page = when (page) {
-            Page.TEXT, Page.AUDIO -> Page.NEW_PROJECT
-            Page.DETAILS -> Page.TEXT
-            Page.STYLE -> Page.DETAILS
-            Page.REVIEW -> Page.STYLE
-            Page.MODELS, Page.VIDEO, Page.PERFORMANCE, Page.STORAGE, Page.AUDIO_SETTINGS, Page.SUBTITLES, Page.APPEARANCE, Page.ABOUT -> Page.SETTINGS
-            Page.SETTINGS, Page.SAVED, Page.NEW_PROJECT, Page.EDITOR -> Page.HOME
-            else -> Page.HOME
-        }
+        goBackPage()
     }
 
     Scaffold(
@@ -94,17 +101,7 @@ fun AppHomeScreen() {
                     else -> page.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
                 }) },
                 navigationIcon = {
-                    if (page != Page.HOME && page != Page.EDITOR) TextButton(onClick = {
-                        page = when (page) {
-                            Page.MODELS, Page.VIDEO, Page.PERFORMANCE, Page.STORAGE, Page.AUDIO_SETTINGS, Page.SUBTITLES, Page.APPEARANCE, Page.ABOUT -> Page.SETTINGS
-                            Page.SETTINGS, Page.SAVED, Page.NEW_PROJECT, Page.EDITOR -> Page.HOME
-                            Page.TEXT, Page.AUDIO -> Page.NEW_PROJECT
-                            Page.DETAILS -> Page.TEXT
-                            Page.STYLE -> Page.DETAILS
-                            Page.REVIEW -> Page.STYLE
-                            else -> Page.HOME
-                        }
-                    }) { Text("‹") }
+                    if (page != Page.HOME && page != Page.EDITOR) TextButton(onClick = { goBackPage() }) { Text("‹ Înapoi") }
                 }
             )
         }
@@ -115,28 +112,28 @@ fun AppHomeScreen() {
                     Spacer(Modifier.height(20.dp))
                     Text("Studio de creare video AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Creează, organizează și continuă proiectele tale.")
-                    HomeCard("＋", "New Project", "Începe un videoclip nou") { projectName = "Proiect nou"; script = ""; voiceUri = ""; page = Page.NEW_PROJECT }
-                    HomeCard("▣", "Saved Projects", "Redeschide și continuă proiectele salvate · ${savedProjects.size}") { savedProjects = prefs.all.keys.filter { it.startsWith("project_name_") }; page = Page.SAVED }
-                    HomeCard("⚙", "Settings", "Modele AI și configurarea aplicației") { page = Page.SETTINGS }
+                    HomeCard("＋", "New Project", "Începe un videoclip nou") { projectName = "Proiect nou"; script = ""; voiceUri = ""; navigatePage(Page.NEW_PROJECT) }
+                    HomeCard("▣", "Saved Projects", "Redeschide și continuă proiectele salvate · ${savedProjects.size}") { savedProjects = prefs.all.keys.filter { it.startsWith("project_name_") }; navigatePage(Page.SAVED) }
+                    HomeCard("⚙", "Settings", "Modele AI și configurarea aplicației") { navigatePage(Page.SETTINGS) }
                 }
                 Page.NEW_PROJECT -> {
                     Text("Alege materialul de pornire", style = MaterialTheme.typography.titleLarge)
                     Text("Poți folosi doar text, doar voiceover sau ambele.")
-                    HomeCard("T", "Add Text", if (script.isBlank()) "Adaugă scenariul sau ideea" else "Text adăugat · ${script.length} caractere") { page = Page.TEXT }
-                    HomeCard("♫", "Add Sound / Voiceover", if (voiceUri.isBlank()) "Importă un fișier audio" else "Fișier audio selectat") { page = Page.AUDIO }
-                    Button(onClick = { page = Page.DETAILS }, enabled = script.isNotBlank() || voiceUri.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Continuă") }
+                    HomeCard("T", "Add Text", if (script.isBlank()) "Adaugă scenariul sau ideea" else "Text adăugat · ${script.length} caractere") { navigatePage(Page.TEXT) }
+                    HomeCard("♫", "Add Sound / Voiceover", if (voiceUri.isBlank()) "Importă un fișier audio" else "Fișier audio selectat") { navigatePage(Page.AUDIO) }
+                    Button(onClick = { navigatePage(Page.DETAILS) }, enabled = script.isNotBlank() || voiceUri.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Continuă") }
                 }
                 Page.TEXT -> {
                     Text("Textul proiectului", style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(script, { script = it }, Modifier.fillMaxWidth().weight(1f), label = { Text("Scenariu / idee") }, minLines = 8)
-                    Button(onClick = { page = Page.NEW_PROJECT }, modifier = Modifier.fillMaxWidth()) { Text("Salvează textul și revino") }
+                    Button(onClick = { navigatePage(Page.NEW_PROJECT) }, modifier = Modifier.fillMaxWidth()) { Text("Salvează textul și revino") }
                 }
                 Page.AUDIO -> {
                     Text("Voiceover / sunet", style = MaterialTheme.typography.titleLarge)
                     Text("Selectează un fișier audio din telefon. Fișierul va fi asociat proiectului.")
                     OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Alege fișier audio") }
                     Text(if (voiceUri.isBlank()) "Nu a fost selectat niciun fișier." else Uri.parse(voiceUri).lastPathSegment ?: "Audio selectat")
-                    Button(onClick = { page = Page.NEW_PROJECT }, modifier = Modifier.fillMaxWidth()) { Text("Salvează și revino") }
+                    Button(onClick = { navigatePage(Page.NEW_PROJECT) }, modifier = Modifier.fillMaxWidth()) { Text("Salvează și revino") }
                 }
                 Page.DETAILS -> {
                     Text("Detalii proiect", style = MaterialTheme.typography.titleLarge)
@@ -148,7 +145,7 @@ fun AppHomeScreen() {
                         FilterChip(selected = aspect == "16:9", onClick = { aspect = "16:9" }, label = { Text("16:9") })
                         FilterChip(selected = aspect == "9:16", onClick = { aspect = "9:16" }, label = { Text("9:16") })
                     }
-                    Button(onClick = { page = Page.STYLE }, modifier = Modifier.fillMaxWidth()) { Text("Continuă") }
+                    Button(onClick = { navigatePage(Page.STYLE) }, modifier = Modifier.fillMaxWidth()) { Text("Continuă") }
                 }
                 Page.STYLE -> {
                     Text("Stilul videoclipului", style = MaterialTheme.typography.titleLarge)
@@ -156,7 +153,7 @@ fun AppHomeScreen() {
                     listOf("Cinematic", "Realistic", "Documentary", "Anime").forEach { FilterChip(visualStyle == it, { visualStyle = it }, label = { Text(it) }) }
                     Text("Ton")
                     listOf("Documentary", "Dramatic", "Neutral", "Mystery").forEach { FilterChip(tone == it, { tone = it }, label = { Text(it) }) }
-                    Button(onClick = { page = Page.REVIEW }, modifier = Modifier.fillMaxWidth()) { Text("Verifică proiectul") }
+                    Button(onClick = { navigatePage(Page.REVIEW) }, modifier = Modifier.fillMaxWidth()) { Text("Verifică proiectul") }
                 }
                 Page.REVIEW -> {
                     Text("Verificare proiect", style = MaterialTheme.typography.titleLarge)
@@ -269,7 +266,7 @@ fun AppHomeScreen() {
                     Text("Aplicație Android pentru proiecte video și generare AI locală.")
                     Text("Pachet: ro.azaryg.texttoaivideo", style = MaterialTheme.typography.bodySmall)
                 }
-                Page.EDITOR -> TextToVideoScreen(onExitEditor = { page = Page.HOME })
+                Page.EDITOR -> TextToVideoScreen(onExitEditor = { navigatePage(Page.HOME) })
             }
         }
     }
