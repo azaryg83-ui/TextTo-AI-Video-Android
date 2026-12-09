@@ -200,7 +200,7 @@ fun AppHomeScreen() {
                     Text("Alege o categorie pentru a deschide pagina dedicată.")
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(settings) { item ->
-                            Card(Modifier.fillMaxWidth().clickable { page = item.page }, shape = RoundedCornerShape(14.dp)) {
+                            Card(Modifier.fillMaxWidth().clickable { navigatePage(item.page) }, shape = RoundedCornerShape(14.dp)) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(item.symbol, style = MaterialTheme.typography.headlineSmall)
                                     Column(Modifier.weight(1f)) {

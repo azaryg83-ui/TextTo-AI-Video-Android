@@ -217,7 +217,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -371,11 +371,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(WanModelInstaller.catalog, key = { it.id }) { spec ->
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            WanModelInstaller.catalog.forEach { spec ->
                 val fileState = files.firstOrNull { it.spec.id == spec.id }
                 val state = uiStates[spec.id] ?: ModelUiState("Neverificat")
                 ModelFileCard(
