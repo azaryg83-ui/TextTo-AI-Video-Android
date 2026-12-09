@@ -134,7 +134,7 @@ class WanGenerationService : Service() {
                     else finalStatus
                     persist(active = false, status = finalStatus, logs = readLogs(), success = outputs.size == prompts.size, output = outputs.joinToString("\\n"))
                 }
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
                 updateNotification(if (allSucceeded) "Generarea s-a încheiat cu succes." else "Generarea s-a oprit la o scenă cu eroare.")
                 releaseWakeLock()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -144,7 +144,7 @@ class WanGenerationService : Service() {
                     active = false,
                     status = if (stopRequested) "Generarea a fost oprită de utilizator." else "Generarea a fost întreruptă."
                 )
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 throw cancelled
@@ -153,7 +153,7 @@ class WanGenerationService : Service() {
                     active = false,
                     status = "Eroare: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 )
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).apply()
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
