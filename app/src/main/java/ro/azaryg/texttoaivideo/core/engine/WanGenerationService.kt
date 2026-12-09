@@ -42,7 +42,11 @@ class WanGenerationService : Service() {
             ACTION_STOP -> {
                 stopRequested = true
                 generationJob?.cancel(CancellationException("Generation stopped by user"))
-                persist(active = false, status = "Generarea a fost oprită de utilizator.")
+                persist(
+                    active = false,
+                    status = "Serviciul a primit comanda STOP. Sursa comenzii trebuie verificată (butonul aplicației sau notificarea Android).",
+                    logs = readLogs() + "Comandă ACTION_STOP recepționată la ${System.currentTimeMillis()}."
+                )
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_PROMPT).remove(KEY_PROMPTS).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf(startId)
@@ -85,16 +89,27 @@ class WanGenerationService : Service() {
 
         preferences.edit().putString(KEY_PROMPT, prompt).putString(KEY_PROMPTS, prompts.joinToString("\n")).apply()
         persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            buildNotification("Se pregătește motorul Wan…"),
-            if (Build.VERSION.SDK_INT >= 35) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            }
-        )
+        persist(active = true, status = "Serviciul Wan pornește…", logs = emptyList())
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification("Se pregătește motorul Wan…"),
+                if (Build.VERSION.SDK_INT >= 35) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                }
+            )
+        } catch (error: Throwable) {
+            persist(
+                active = false,
+                status = "Pornirea serviciului Wan a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}",
+                logs = listOf("Foreground service startup error: ${error.stackTraceToString().take(5000)}")
+            )
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         acquireWakeLock()
         generationJob = serviceScope.launch {
