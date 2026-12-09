@@ -566,13 +566,6 @@ private fun MediaContent(
         ) {
             Button(onClick = onAddImages, enabled = !isExporting, modifier = Modifier.weight(1f)) {
                 Text("＋ Adaugă imagini")
-            }        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Button(onClick = onAddImages, enabled = !isExporting, modifier = Modifier.weight(1f)) {
-                Text("＋ Adaugă imagini")
             }
             Text(
                 "${imageUris.size}/${ImageSequenceExporter.MAX_IMAGES}",
