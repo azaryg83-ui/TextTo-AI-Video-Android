@@ -35,7 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import ro.azaryg.texttoaivideo.core.device.VideoAiDeviceProfile
+import ro.azaryg.texttoaivideo.core.engine.LocalSceneImageGenerator
+import ro.azaryg.texttoaivideo.core.engine.SceneImageProgress
 import ro.azaryg.texttoaivideo.core.engine.WanEngineRunner
 import ro.azaryg.texttoaivideo.core.engine.WanModelPackPreflight
 import ro.azaryg.texttoaivideo.core.engine.NativeMemoryProbe
@@ -83,7 +87,10 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
         )
     }
     var secondsPerImage by remember { mutableIntStateOf(5) }
-    var exportStatus by remember { mutableStateOf("Adaugă imagini pentru a crea primul videoclip MP4.") }
+    var exportStatus by remember { mutableStateOf("Adaugă imagini sau generează automat imagini din scene pentru a crea videoclipul MP4.") }
+    var isGeneratingImages by remember { mutableStateOf(false) }
+    var imageGenerationStatus by remember { mutableStateOf("Imaginile scenelor pot fi generate automat cu modelul local.") }
+    var imageGenerationProgress by remember { mutableStateOf<SceneImageProgress?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var deviceProfile by remember { mutableStateOf<VideoAiDeviceProfile?>(null) }
     var checkingDevice by remember { mutableStateOf(false) }
@@ -263,9 +270,38 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             )
             EditorTab.MEDIA -> MediaContent(
                 imageUris = imageUris,
+                scenes = scenes,
                 secondsPerImage = secondsPerImage,
                 exportStatus = exportStatus,
                 isExporting = isExporting,
+                isGeneratingImages = isGeneratingImages,
+                imageGenerationStatus = imageGenerationStatus,
+                imageGenerationProgress = imageGenerationProgress,
+                onGenerateImages = {
+                    if (!isGeneratingImages && scenes.isNotEmpty()) {
+                        isGeneratingImages = true
+                        imageGenerationStatus = "Se pregătește generatorul local…"
+                        scope.launch {
+                            try {
+                                val generated = LocalSceneImageGenerator.generateAll(context, scenes.take(ImageSequenceExporter.MAX_IMAGES)) { progress ->
+                                    withContext(Dispatchers.Main.immediate) {
+                                        imageGenerationProgress = progress
+                                        imageGenerationStatus = "Imagine ${progress.completed}/${progress.total}: ${progress.sceneText}"
+                                    }
+                                }
+                                imageUris = generated
+                                preferences.edit().putString(IMAGE_URIS_KEY, generated.joinToString("\\n")).apply()
+                                imageGenerationStatus = "Au fost generate ${generated.size} imagini reprezentative. Videoclipul poate fi exportat."
+                                exportStatus = "Imaginile au fost generate local pentru ${generated.size} scene."
+                            } catch (error: Exception) {
+                                imageGenerationStatus = error.message ?: "Generarea imaginilor a eșuat."
+                            } finally {
+                                isGeneratingImages = false
+                            }
+                        }
+                    }
+                },
+                onOpenModels = { selectedTab = EditorTab.MODELS },
                 onAddImages = { imagePicker.launch(arrayOf("image/*")) },
                 onRemoveImage = { uri ->
                     imageUris = imageUris.filterNot { it == uri }
@@ -463,9 +499,15 @@ private fun ScenesContent(
 @Composable
 private fun MediaContent(
     imageUris: List<Uri>,
+    scenes: List<Scene>,
     secondsPerImage: Int,
     exportStatus: String,
     isExporting: Boolean,
+    isGeneratingImages: Boolean,
+    imageGenerationStatus: String,
+    imageGenerationProgress: SceneImageProgress?,
+    onGenerateImages: () -> Unit,
+    onOpenModels: () -> Unit,
     onAddImages: () -> Unit,
     onRemoveImage: (Uri) -> Unit,
     onDurationChange: (Int) -> Unit,
@@ -485,7 +527,45 @@ private fun MediaContent(
             )
         }
 
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Generare automată din scene", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (scenes.isEmpty()) "Întoarce-te la Text și analizează scenariul pentru a pregăti scenele."
+                    else "Generează automat câte o imagine AI pentru fiecare scenă, direct pe telefon.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (scenes.size > ImageSequenceExporter.MAX_IMAGES) {
+                    Text("Limita actuală este de ${ImageSequenceExporter.MAX_IMAGES} imagini; vor fi procesate primele ${ImageSequenceExporter.MAX_IMAGES} scene.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                Button(
+                    onClick = onGenerateImages,
+                    enabled = scenes.isNotEmpty() && !isGeneratingImages && !isExporting,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isGeneratingImages) "Se generează imagini…" else "Generează imagini AI din scene") }
+                if (!ImageModelInstaller.isInstalled(LocalContext.current)) {
+                    OutlinedButton(onClick = onOpenModels, enabled = !isGeneratingImages, modifier = Modifier.fillMaxWidth()) {
+                        Text("Instalează modelul de imagini")
+                    }
+                }
+                if (isGeneratingImages && imageGenerationProgress != null) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { imageGenerationProgress.completed.toFloat() / imageGenerationProgress.total.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Text(imageGenerationStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(onClick = onAddImages, enabled = !isExporting, modifier = Modifier.weight(1f)) {
+                Text("＋ Adaugă imagini")
+            }        Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
