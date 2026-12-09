@@ -255,9 +255,9 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
             )
             EditorTab.SCENES -> ScenesContent(
                 scenes = scenes,
-                onBackToText = {
-                    selectedTab = EditorTab.TEXT
-                    message = "Te-ai întors la text. Conținutul a fost păstrat."
+                onContinue = {
+                    selectedTab = EditorTab.MEDIA
+                    message = "Scenele sunt pregătite. Următorul pas este pregătirea imaginilor."
                 },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
@@ -406,7 +406,7 @@ private fun EditorContent(
 @Composable
 private fun ScenesContent(
     scenes: List<Scene>,
-    onBackToText: () -> Unit,
+    onContinue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -426,7 +426,7 @@ private fun ScenesContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(onClick = onBackToText) { Text("← Text") }
+            Button(onClick = onContinue) { Text("Continuă ›") }
         }
 
         LazyColumn(
