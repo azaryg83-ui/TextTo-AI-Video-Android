@@ -29,8 +29,8 @@ data class WanGenerationResult(
 object WanVideoGenerator {
     private const val MODEL_DIRECTORY = "models/wan21-t2v-1.3b"
     private const val PROCESS_TIMEOUT_MINUTES = 45L
-    private const val MIN_START_RAM_MB = 2_500L
-    private const val MIN_RUNTIME_RAM_MB = 900L
+    private const val MIN_START_RAM_MB = 1_800L
+    private const val MIN_RUNTIME_RAM_MB = 700L
     private const val LOG_TAIL_BYTES = 48L * 1024L
 
     suspend fun generate(
@@ -103,7 +103,7 @@ object WanVideoGenerator {
             // Restrict CPU parallelism and the Vulkan graph working set for shared-memory mobile GPUs.
             "--threads", "2",
             "--offload-to-cpu",
-            "--max-vram", "0.5",
+            "--max-vram", "0.35",
             "--stream-layers",
             "--mmap",
             "--diffusion-fa",
