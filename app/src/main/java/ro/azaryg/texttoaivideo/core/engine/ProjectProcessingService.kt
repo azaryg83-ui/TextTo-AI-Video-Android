@@ -79,12 +79,12 @@ class ProjectProcessingService : Service() {
                         check(scenes.isNotEmpty()) { "Nu există scene pentru generarea imaginilor." }
                         val generated = LocalSceneImageGenerator.generateAll(applicationContext, scenes) { p ->
                             val fraction = p.completed.toFloat() / p.total.coerceAtLeast(1)
-                            val message = "Generez imaginile scenelor: \${p.completed}/\${p.total} · \${p.sceneText}"
+                            val message = "Generez imaginile scenelor: ${p.completed}/${p.total} · ${p.sceneText}"
                             persist(true, message, fraction, taskType = "images")
                             updateNotification(message)
                         }
                         val paths = generated.joinToString("\n") { it.toString() }
-                        persist(false, "Au fost generate \${generated.size} imagini pentru scene.", 1f, taskType = "images", output = paths, success = true)
+                        persist(false, "Au fost generate ${generated.size} imagini pentru scene.", 1f, taskType = "images", output = paths, success = true)
                         updateNotification("Generarea imaginilor s-a încheiat.")
                     }
                     ACTION_EXPORT_MP4 -> {
@@ -102,7 +102,7 @@ class ProjectProcessingService : Service() {
                 persist(false, "Operațiunea a fost întreruptă. Poți relua.")
                 throw cancelled
             } catch (error: Throwable) {
-                val message = "Eroare: \${error.javaClass.simpleName}: \${error.message.orEmpty()}"
+                val message = "Eroare: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 persist(false, message, success = false)
                 updateNotification(message)
             } finally {
