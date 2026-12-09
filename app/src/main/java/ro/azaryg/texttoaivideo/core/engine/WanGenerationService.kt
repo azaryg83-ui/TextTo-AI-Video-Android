@@ -127,8 +127,12 @@ class WanGenerationService : Service() {
                 if (packStatus.components.any { !it.present || it.ambiguous }) {
                     throw IllegalStateException("Pachetul Wan nu corespunde fișierelor așteptate. ${packStatus.summary}")
                 }
-                if (packStatus.lowMemory || packStatus.availableRamMb < 2_500L) {
-                    throw IllegalStateException("Memorie RAM insuficientă înainte de inferență: ${packStatus.availableRamMb} MB disponibili.")
+                if (!packStatus.readyForModelLoad || packStatus.lowMemory || packStatus.availableRamMb < packStatus.memoryThresholdMb) {
+                    throw IllegalStateException(
+                        "Memorie RAM insuficientă înainte de inferență: ${packStatus.availableRamMb} MB disponibili din ${packStatus.totalRamMb} MB; prag conservator ${packStatus.memoryThresholdMb} MB. " +
+                            "Memorie proces: RSS ${packStatus.processRssMb ?: -1} MB, heap nativ ${packStatus.nativeHeapAllocatedMb} MB, heap maxim aplicație ${packStatus.appMaxHeapMb} MB. " +
+                            "Motorul nu a fost pornit pentru a proteja telefonul."
+                    )
                 }
 
                 persist(active = true, status = "Etapa 3/3: pornesc inferența Wan…", logs = startupLogs)
