@@ -125,7 +125,7 @@ class ProjectProcessingService : Service() {
             imageInitWatchdog?.cancel()
             imageInitWatchdog = serviceScope.launch {
                 delay(12L * 60L * 1000L)
-                val state = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                val state = getSharedPreferences(PREFS_NAME, MODE_PRIVATE or MODE_MULTI_PROCESS)
                 val active = state.getBoolean(KEY_ACTIVE, false)
                 val type = state.getString(KEY_TYPE, "")
                 val status = state.getString(KEY_STATUS, "").orEmpty()
