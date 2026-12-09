@@ -4,14 +4,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <application
-    <uses-native-library android:name="libOpenCL.so" android:required="false" />
-    <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
-    <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
         android:extractNativeLibs="true"
         android:allowBackup="true"
         android:label="Text to AI Video"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <uses-native-library android:name="libOpenCL.so" android:required="false" />
+    <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+    <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
         <service
             android:name=".core.engine.WanGenerationService"
             android:exported="false"
