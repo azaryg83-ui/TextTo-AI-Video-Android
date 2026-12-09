@@ -78,7 +78,7 @@ class ModelDownloadService : Service() {
                         val percent = (p.fraction * 100).toInt()
                         val speed = 0L
                         val message = "${p.status} · $percent%"
-                        persist(true, message, p.fraction, p.downloadedBytes, p.totalBytes, speed)
+                        persist(true, message, p.fraction, p.downloadedBytes, p.totalBytes, speed, modelId = "image")
                         updateNotification(message)
                     }
                     val message = "Stable Diffusion 1.5 instalat și verificat."
@@ -89,16 +89,16 @@ class ModelDownloadService : Service() {
                     for ((index, spec) in selected.withIndex()) {
                         val prefix = if (selected.size > 1) "Model ${index + 1}/${selected.size}: " else ""
                         val initialStatus = prefix + "Se pregătește ${spec.title}…"
-                        persist(true, initialStatus)
+                        persist(true, initialStatus, modelId = spec.id)
                         updateNotification(initialStatus)
                         WanModelInstaller.download(applicationContext, spec) { p ->
                             val percent = (p.fraction * 100).toInt()
                             val message = "$prefix${spec.title}: $percent% · ${formatBytes(p.downloadedBytes)} / ${formatBytes(p.totalBytes)}"
-                            persist(true, message, p.fraction, p.downloadedBytes, p.totalBytes, p.bytesPerSecond)
+                            persist(true, message, p.fraction, p.downloadedBytes, p.totalBytes, p.bytesPerSecond, modelId = spec.id)
                             updateNotification(message)
                         }
                         val complete = prefix + "${spec.title}: instalat și verificat SHA-256."
-                        persist(true, complete, 1f, spec.sizeBytes, spec.sizeBytes, 0L)
+                        persist(true, complete, 1f, spec.sizeBytes, spec.sizeBytes, 0L, modelId = spec.id)
                         updateNotification(complete)
                     }
                     val message = "Toate componentele Wan selectate au fost instalate și verificate."
@@ -150,7 +150,8 @@ class ModelDownloadService : Service() {
         downloaded: Long = 0L,
         total: Long = 0L,
         speed: Long = 0L,
-        success: Boolean = false
+        success: Boolean = false,
+        modelId: String = ""
     ) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_ACTIVE, active)
@@ -160,6 +161,7 @@ class ModelDownloadService : Service() {
             .putLong(KEY_TOTAL, total)
             .putLong(KEY_SPEED, speed)
             .putBoolean(KEY_SUCCESS, success)
+            .putString(KEY_MODEL_ID, modelId)
             .putLong(KEY_UPDATED, System.currentTimeMillis())
             .apply()
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
@@ -219,6 +221,7 @@ class ModelDownloadService : Service() {
         const val KEY_TOTAL = "total"
         const val KEY_SPEED = "speed"
         const val KEY_SUCCESS = "success"
+        const val KEY_MODEL_ID = "model_id"
         const val KEY_UPDATED = "updated"
         private const val CHANNEL_ID = "model_downloads"
         private const val NOTIFICATION_ID = 2410
