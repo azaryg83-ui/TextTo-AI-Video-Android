@@ -350,14 +350,6 @@ fun TextToVideoScreen(onExitEditor: () -> Unit = {}) {
                             .onFailure { exportStatus = "Nu s-a putut porni exportul în fundal: " + it.message.orEmpty() }
                     }
                 },
-
-                            onError = { error ->
-                                isExporting = false
-                                exportStatus = error
-                            }
-                        )
-                    }
-                },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
             EditorTab.AI_VIDEO -> AiVideoGenerationContent(
