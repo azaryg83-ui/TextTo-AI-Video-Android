@@ -158,7 +158,15 @@ class ProjectProcessingService : Service() {
             .putBoolean(KEY_SUCCESS, success)
             .putLong(KEY_UPDATED, System.currentTimeMillis())
             .apply()
-        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+        sendBroadcast(
+            Intent(ACTION_STATE).setPackage(packageName)
+                .putExtra(KEY_ACTIVE, active)
+                .putExtra(KEY_STATUS, status)
+                .putExtra(KEY_PROGRESS, progress)
+                .putExtra(KEY_TYPE, taskType)
+                .putExtra(KEY_OUTPUT, output)
+                .putExtra(KEY_SUCCESS, success)
+        )
     }
 
     private fun createNotificationChannel() {
