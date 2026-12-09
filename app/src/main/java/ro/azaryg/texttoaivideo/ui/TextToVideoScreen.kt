@@ -604,7 +604,10 @@ private fun MediaContent(
                     enabled = scenes.isNotEmpty() && !isGeneratingImages && !isExporting,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isGeneratingImages) "Se generează imagini…" else "Generează imagini AI din scene") }
-                if (isGeneratingImages) {
+                val imageEngineLooksBusy = imageGenerationStatus.contains("MediaPipe", ignoreCase = true) ||
+                    imageGenerationStatus.contains("Generez imaginile", ignoreCase = true) ||
+                    imageGenerationStatus.contains("inițial", ignoreCase = true)
+                if (isGeneratingImages || imageEngineLooksBusy) {
                     OutlinedButton(onClick = onStopImageGeneration, modifier = Modifier.fillMaxWidth()) {
                         Text("Oprește generarea imaginilor")
                     }
