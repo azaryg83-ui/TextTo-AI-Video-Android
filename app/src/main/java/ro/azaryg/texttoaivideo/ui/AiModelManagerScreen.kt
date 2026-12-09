@@ -136,7 +136,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     }
 
     fun verifyFile(spec: WanModelFileSpec) {
-        if (activeJob?.isActive == true || verifyingFileId != null) return
+        if (serviceActive || activeJob?.isActive == true || verifyingFileId != null) return
         scope.launch {
             verifyingFileId = spec.id
             uiStates = uiStates + (spec.id to ModelUiState("Se verifică SHA-256…"))
@@ -164,7 +164,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             (model.sizeBytes - partial).coerceAtLeast(0L)
         } + 512L * 1024L * 1024L
         if (WanModelInstaller.availableStorageBytes(context) < required) {
-            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ \${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
+            pageMessage = "Spațiu insuficient. Sunt necesari aproximativ ${formatBytes(required)} liberi, inclusiv rezerva de siguranță."
             return
         }
         val intent = Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).apply {
@@ -176,7 +176,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
         }
         runCatching { ContextCompat.startForegroundService(context, intent) }
             .onSuccess { pageMessage = "Descărcarea continuă prin serviciul Android, inclusiv când aplicația este în fundal." }
-            .onFailure { pageMessage = "Nu s-a putut porni serviciul de descărcare: \${it.message.orEmpty()}" }
+            .onFailure { pageMessage = "Nu s-a putut porni serviciul de descărcare: ${it.message.orEmpty()}" }
     }
 
     LaunchedEffect(Unit) {
@@ -224,7 +224,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             .setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_START_IMAGE)
         runCatching { ContextCompat.startForegroundService(context, intent) }
             .onSuccess { imageModelProgress = ImageModelProgress(0L, ImageModelInstaller.ARCHIVE_BYTES, "Descărcarea continuă în fundal.") }
-            .onFailure { imageModelProgress = imageModelProgress.copy(status = "Nu s-a putut porni serviciul: \${it.message.orEmpty()}") }
+            .onFailure { imageModelProgress = imageModelProgress.copy(status = "Nu s-a putut porni serviciul: ${it.message.orEmpty()}") }
     }
 
     Column(
@@ -259,8 +259,8 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     onClick = { installImageModel() },
                     enabled = !imageModelInstalled && !serviceActive,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (imageModelInstalled) "Model instalat" else if (imageModelJob?.isActive == true) "Se instalează…" else "Descarcă și instalează modelul de imagini") }
-                if (imageModelJob?.isActive == true) {
+                ) { Text(if (imageModelInstalled) "Model instalat" else if (serviceActive && imageModelProgress.status.contains("Stable Diffusion", true)) "Se instalează…" else "Descarcă și instalează modelul de imagini") }
+                if (serviceActive && imageModelProgress.status.contains("Stable Diffusion", true)) {
                     OutlinedButton(onClick = { context.startService(Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_STOP)) }, modifier = Modifier.fillMaxWidth()) { Text("Oprește descărcarea") }
                 }
                 Text("Pachetul modelului nu este inclus în APK și se descarcă doar la apăsarea butonului.", style = MaterialTheme.typography.bodySmall)
@@ -285,16 +285,16 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     enabled = !serviceActive && activeJob?.isActive != true && files.any { !it.installed },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (activeJob?.isActive == true) "Descărcare în curs…" else "Descarcă / reia pachetul complet")
+                    Text(if (serviceActive || activeJob?.isActive == true) "Descărcare în curs…" else "Descarcă / reia pachetul complet")
                 }
                 OutlinedButton(
                     onClick = { refreshFiles(); pageMessage = "Lista fișierelor a fost actualizată." },
-                    enabled = activeJob?.isActive != true && !diagnosticRunning,
+                    enabled = !serviceActive && activeJob?.isActive != true && !diagnosticRunning,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Reîmprospătează starea") }
                 OutlinedButton(
                     onClick = { runDiagnostic() },
-                    enabled = activeJob?.isActive != true && !diagnosticRunning && verifyingFileId == null,
+                    enabled = !serviceActive && activeJob?.isActive != true && !diagnosticRunning && verifyingFileId == null,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (diagnosticRunning) "Se verifică…" else "Diagnostic modele și memorie") }
             }
@@ -390,7 +390,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
                     spec = spec,
                     fileState = fileState,
                     uiState = state,
-                    busy = activeJob?.isActive == true || verifyingFileId != null,
+                    busy = serviceActive || activeJob?.isActive == true || verifyingFileId != null,
                     active = activeFileId == spec.id,
                     onDownload = { startDownload(spec) },
                     onVerify = { verifyFile(spec) },
@@ -405,7 +405,7 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (activeJob?.isActive == true) {
+        if (serviceActive || activeJob?.isActive == true) {
             OutlinedButton(
                 onClick = { context.startService(Intent(context, ro.azaryg.texttoaivideo.core.engine.ModelDownloadService::class.java).setAction(ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.ACTION_STOP)) },
                 modifier = Modifier.fillMaxWidth()
