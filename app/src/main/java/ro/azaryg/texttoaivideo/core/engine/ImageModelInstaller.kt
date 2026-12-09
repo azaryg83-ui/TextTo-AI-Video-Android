@@ -119,7 +119,7 @@ object ImageModelInstaller {
                     while (true) {
                         ctx.ensureActive()
                         val entry = zip.nextEntry ?: break
-                        val normalized = entry.name.replace('\\\\', '/')
+                        val normalized = entry.name.replace(92.toChar(), '/')
                         if (normalized.startsWith("/") || normalized.split('/').any { it == ".." }) {
                             error("Arhiva conține o cale invalidă.")
                         }
