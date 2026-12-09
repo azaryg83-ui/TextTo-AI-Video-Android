@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,12 +62,11 @@ class ModelDownloadService : Service() {
         }
 
         val initial = if (action == ACTION_START_IMAGE) "Se pregătește Stable Diffusion 1.5…" else "Se pregătește descărcarea modelelor Wan…"
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            notification(initial),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification(initial), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, notification(initial))
+        }
         acquireWakeLock()
         persist(true, initial, progress = 0f, downloaded = 0L, total = 0L, speed = 0L)
 
