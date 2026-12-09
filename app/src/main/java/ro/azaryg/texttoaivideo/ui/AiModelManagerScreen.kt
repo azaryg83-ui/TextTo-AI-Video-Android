@@ -182,6 +182,39 @@ fun AiModelManagerScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         refreshFiles()
         imageModelInstalled = ImageModelInstaller.isInstalled(context)
+
+        // Verify installed Wan files automatically. A file is re-hashed only when its
+        // length or modification time changes, so normal APK updates do not repeat multi-GB checks.
+        launch {
+            val integrityPrefs = context.getSharedPreferences("wan_model_integrity_v1", android.content.Context.MODE_PRIVATE)
+            for (spec in WanModelInstaller.catalog) {
+                val modelFile = java.io.File(WanModelInstaller.modelDirectory(context), spec.fileName)
+                if (!modelFile.isFile || modelFile.length() <= 0L) {
+                    integrityPrefs.edit().remove("verified_${spec.id}").apply()
+                    uiStates = uiStates + (spec.id to ModelUiState("Model lipsă — necesită instalare"))
+                    continue
+                }
+                val fingerprint = "${modelFile.length()}:${modelFile.lastModified()}"
+                if (integrityPrefs.getString("verified_${spec.id}", null) == fingerprint) {
+                    uiStates = uiStates + (spec.id to ModelUiState("Integritate SHA-256 confirmată anterior · verificare automată"))
+                    continue
+                }
+                uiStates = uiStates + (spec.id to ModelUiState("Verificare automată SHA-256…"))
+                try {
+                    val valid = WanModelInstaller.verify(context, spec)
+                    if (valid) {
+                        integrityPrefs.edit().putString("verified_${spec.id}", fingerprint).apply()
+                        uiStates = uiStates + (spec.id to ModelUiState("Integritate SHA-256 confirmată · verificare automată"))
+                    } else {
+                        integrityPrefs.edit().remove("verified_${spec.id}").apply()
+                        uiStates = uiStates + (spec.id to ModelUiState("Fișier invalid — trebuie reinstalat"))
+                    }
+                } catch (error: Exception) {
+                    uiStates = uiStates + (spec.id to ModelUiState("Verificare automată amânată: ${error.message.orEmpty()}"))
+                }
+            }
+        }
+
         while (true) {
             val prefs = context.getSharedPreferences(
                 ro.azaryg.texttoaivideo.core.engine.ModelDownloadService.PREFS_NAME,
