@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -59,13 +58,11 @@ class ProjectProcessingService : Service() {
         val taskType = if (action == ACTION_GENERATE_IMAGES) "images" else "export"
         persist(true, "Serviciul pornește…", taskType = taskType)
         try {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification("Se pregătește operațiunea…"),
-                if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-                else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification("Se pregătește operațiunea…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, notification("Se pregătește operațiunea…"))
+            }
         } catch (error: Throwable) {
             val diagnostic = "Pornirea serviciului Android a eșuat: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
             persist(false, diagnostic, taskType = taskType)
