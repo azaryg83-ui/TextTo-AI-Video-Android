@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.Process
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import ro.azaryg.texttoaivideo.core.render.ImageSequenceExporter
 import ro.azaryg.texttoaivideo.core.scene.Scene
@@ -31,6 +33,7 @@ import kotlin.coroutines.resumeWithException
 class ProjectProcessingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var task: Job? = null
+    private var imageInitWatchdog: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -44,10 +47,11 @@ class ProjectProcessingService : Service() {
         val request = intent ?: return START_NOT_STICKY
         when (request.action) {
             ACTION_STOP -> {
+                persist(false, "Generarea imaginilor a fost oprită la cererea utilizatorului.", taskType = "images")
                 task?.cancel(CancellationException("Oprit de utilizator"))
-                persist(false, "Operațiunea a fost oprită.")
+                imageInitWatchdog?.cancel()
                 stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
+                Process.killProcess(Process.myPid())
                 return START_NOT_STICKY
             }
             ACTION_GENERATE_IMAGES, ACTION_EXPORT_MP4 -> Unit
@@ -117,6 +121,20 @@ class ProjectProcessingService : Service() {
                 stopSelf()
             }
         }
+        if (action == ACTION_GENERATE_IMAGES) {
+            imageInitWatchdog?.cancel()
+            imageInitWatchdog = serviceScope.launch {
+                delay(12L * 60L * 1000L)
+                val state = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                val active = state.getBoolean(KEY_ACTIVE, false)
+                val type = state.getString(KEY_TYPE, "")
+                val status = state.getString(KEY_STATUS, "").orEmpty()
+                if (active && type == "images" && status.contains("MediaPipe", ignoreCase = true)) {
+                    persist(false, "MediaPipe nu a terminat inițializarea în 12 minute. Procesul motorului a fost repornit în siguranță; verifică instalarea modelului și încearcă din nou.", taskType = "images")
+                    Process.killProcess(Process.myPid())
+                }
+            }
+        }
         return START_REDELIVER_INTENT
     }
 
@@ -163,7 +181,7 @@ class ProjectProcessingService : Service() {
             .putString(KEY_OUTPUT, output)
             .putBoolean(KEY_SUCCESS, success)
             .putLong(KEY_UPDATED, System.currentTimeMillis())
-            .apply()
+            .commit()
         sendBroadcast(
             Intent(ACTION_STATE).setPackage(packageName)
                 .putExtra(KEY_ACTIVE, active)
@@ -210,6 +228,7 @@ class ProjectProcessingService : Service() {
 
     override fun onDestroy() {
         task?.cancel()
+        imageInitWatchdog?.cancel()
         releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
