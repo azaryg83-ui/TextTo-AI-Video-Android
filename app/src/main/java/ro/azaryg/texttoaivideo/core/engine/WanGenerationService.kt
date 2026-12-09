@@ -165,6 +165,13 @@ class WanGenerationService : Service() {
             .putString(KEY_OUTPUT, output)
             .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
             .apply()
+        sendBroadcast(Intent(ACTION_STATE_UPDATE).setPackage(packageName).apply {
+            putExtra(EXTRA_STATE_ACTIVE, active)
+            putExtra(EXTRA_STATE_STATUS, status)
+            putStringArrayListExtra(EXTRA_STATE_LOGS, ArrayList(logs.takeLast(MAX_LOG_LINES)))
+            putExtra(EXTRA_STATE_SUCCESS, success)
+            putExtra(EXTRA_STATE_OUTPUT, output)
+        })
     }
 
     private fun readLogs(): List<String> =
@@ -217,6 +224,12 @@ class WanGenerationService : Service() {
     companion object {
         const val ACTION_START = "ro.azaryg.texttoaivideo.action.START_WAN_GENERATION"
         const val ACTION_STOP = "ro.azaryg.texttoaivideo.action.STOP_WAN_GENERATION"
+        const val ACTION_STATE_UPDATE = "ro.azaryg.texttoaivideo.action.WAN_STATE_UPDATE"
+        const val EXTRA_STATE_ACTIVE = "state_active"
+        const val EXTRA_STATE_STATUS = "state_status"
+        const val EXTRA_STATE_LOGS = "state_logs"
+        const val EXTRA_STATE_SUCCESS = "state_success"
+        const val EXTRA_STATE_OUTPUT = "state_output"
         const val EXTRA_PROMPT = "generation_prompt"
         const val EXTRA_PROMPTS = "generation_prompts"
         const val PREFS_NAME = "wan_generation_state"

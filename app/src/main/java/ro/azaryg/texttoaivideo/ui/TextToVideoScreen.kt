@@ -2,6 +2,8 @@ package ro.azaryg.texttoaivideo.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -663,14 +665,17 @@ private fun AiVideoGenerationContent(
         generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
             .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
     }
-    LaunchedEffect(generatingVideo) {
-        while (generatingVideo) {
-            val active = generationPreferences.getBoolean(WanGenerationService.KEY_ACTIVE, false)
-            generationStatus = generationPreferences.getString(WanGenerationService.KEY_STATUS, generationStatus)
-            generationLogs = generationPreferences.getString(WanGenerationService.KEY_LOGS, "")
-                .orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
-            if (!active) generatingVideo = false else delay(1000)
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != WanGenerationService.ACTION_STATE_UPDATE) return
+                generatingVideo = intent.getBooleanExtra(WanGenerationService.EXTRA_STATE_ACTIVE, false)
+                generationStatus = intent.getStringExtra(WanGenerationService.EXTRA_STATE_STATUS)
+                generationLogs = intent.getStringArrayListExtra(WanGenerationService.EXTRA_STATE_LOGS).orEmpty()
+            }
         }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(WanGenerationService.ACTION_STATE_UPDATE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     LazyColumn(modifier = modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
