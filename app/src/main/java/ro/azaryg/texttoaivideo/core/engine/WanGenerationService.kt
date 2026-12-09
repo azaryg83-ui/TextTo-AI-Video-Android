@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,16 +90,11 @@ class WanGenerationService : Service() {
         persist(active = true, status = "Se pregătește motorul Wan…", logs = emptyList())
         persist(active = true, status = "Serviciul Wan pornește…", logs = emptyList())
         try {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                buildNotification("Se pregătește motorul Wan…"),
-                if (Build.VERSION.SDK_INT >= 35) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                }
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, buildNotification("Se pregătește motorul Wan…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, buildNotification("Se pregătește motorul Wan…"))
+            }
         } catch (error: Throwable) {
             persist(
                 active = false,
