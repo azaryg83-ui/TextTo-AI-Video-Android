@@ -60,7 +60,7 @@ jobs:
         run: gradle testDebugUnitTest
       - name: Assemble debug APK
         run: gradle assembleDebug
-      - name: Verify APK signing certificate matches Alpha23
+      - name: Verify APK uses the permanent Alpha25 signing identity
         shell: bash
         run: |
           set -euo pipefail
@@ -76,7 +76,7 @@ jobs:
           fi
           echo "APK certificate SHA-256: $APK_CERT_SHA256"
           if [[ "$APK_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
-            echo "::error::APK signing certificate does not match the installed Alpha23 certificate. Refusing to publish this APK."
+            echo "::error::APK signing certificate differs from the permanent Alpha25 identity. Refusing to publish this APK."
             exit 1
           fi
       - name: Upload APK
