@@ -55,12 +55,8 @@ object WanEngineRunner {
 
             val exitCode = process.exitValue()
             val output = outputFile.takeIf { it.isFile }?.readText().orEmpty()
-            val firstLines = output.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .take(8)
-                .joinToString("\n")
-                .take(1200)
+            val versionLine = output.lineSequence().map { it.trim() }.firstOrNull { it.contains("version", ignoreCase = true) }.orEmpty()
+            val firstLines = versionLine.take(160)
             val reportsUsage = output.contains("Usage:", ignoreCase = true) ||
                 output.contains("options:", ignoreCase = true)
             val passed = exitCode == 0 && reportsUsage
@@ -81,7 +77,7 @@ object WanEngineRunner {
                     append("\n• Încărcare progresivă --stream-layers: ").append(if (capabilities.streamLayers) "DA" else "NU")
                     append("\n• Memory mapping --mmap: ").append(if (capabilities.mmap) "DA" else "NU")
                     append("\n• Selectare backend: ").append(if (capabilities.backendSelection) "DA" else "NU")
-                    if (firstLines.isNotBlank()) append("\n\n").append(firstLines)
+                    if (firstLines.isNotBlank()) append("\nVersiune: ").append(firstLines)
                 }
             )
         } catch (error: Exception) {
